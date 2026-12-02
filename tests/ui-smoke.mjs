@@ -66,7 +66,7 @@ async function evaluate(send, expression) {
 
 try {
   edge = spawn(EDGE, [
-    "--headless=new", "--disable-gpu", "--no-sandbox",
+    "--mute-audio", "--headless=new", "--disable-gpu", "--no-sandbox",
     `--remote-debugging-port=${CDP_PORT}`,
     `--user-data-dir=${PROFILE}`,
     "about:blank",
@@ -128,6 +128,75 @@ try {
   await wait(400);
   assert(await drawerOpen() === false, "drawer closes on Escape");
 
+  // D13: G must NOT toggle the drawer while typing in an input (lobby has #gm-name)
+  await evaluate(send, `document.getElementById('gm-drawer-open').click()`);
+  await wait(300);
+  assert(await drawerOpen() === true, "drawer reopened for input test");
+  await evaluate(send, `(()=>{const i=document.getElementById('gm-name'); i.focus(); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true })); return document.activeElement === i;})()`);
+  await wait(300);
+  assert(await drawerOpen() === true, "D13: G while typing in an input does not toggle the drawer");
+
+  // version badge must match the engine VERSION constant
+  const badge = await evaluate(send, `(()=>{const b=document.querySelector('.ver-badge'); return b?b.textContent.trim():null;})()`);
+  assert(badge === "v2.2.0", `version badge matches VERSION (got "${badge}")`);
+
+  // mute toggle in More must actually change the audio module's state
+  await evaluate(send, `(()=>{const d=document.querySelector('.tools'); if(d) d.open=true; return !!d;})()`);
+  const mutedBefore = await evaluate(send, `(async()=>{const a=await import("http://localhost:8000/src/engine/audio.js"); return a.isMuted();})()`);
+  const muteLabel = await evaluate(send, `(()=>{const b=document.querySelector('[data-action="toggle-mute"]'); if(b){b.click();return b.textContent.trim();} return null;})()`);
+  await wait(250);
+  const mutedAfter = await evaluate(send, `(async()=>{const a=await import("http://localhost:8000/src/engine/audio.js"); return a.isMuted();})()`);
+  assert(!!muteLabel, "mute toggle button exists in More");
+  assert(mutedAfter === !mutedBefore, `mute toggle flips audio state (${mutedBefore} -> ${mutedAfter}, label "${muteLabel}")`);
+  await evaluate(send, `(()=>{const b=document.querySelector('[data-action="toggle-mute"]'); if(b)b.click(); return true;})()`);
+  // close the drawer again for a clean exit state
+  await evaluate(send, `document.getElementById('gm-drawer-close').click()`);
+  await wait(300);
+
+  // A separate Stage window must NOT own a music loop: instrument AudioContext
+  // before the page loads, then send a gesture and count constructions.
+  const stageTarget = await (await fetch(`${CDP_HTTP}/json/new?${encodeURIComponent("http://localhost:8000/stage.html")}`, { method: "PUT" })).json();
+  const sc = connect(stageTarget.webSocketDebuggerUrl);
+  await sc.ready;
+  await sc.send("Runtime.enable");
+  await sc.send("Page.enable");
+  await sc.send("Page.addScriptToEvaluateOnNewDocument", { source: "window.__ctxCount=0;var AC=window.AudioContext;if(AC){window.AudioContext=class extends AC{constructor(){super();window.__ctxCount++;}};}" });
+  await sc.send("Page.navigate", { url: "http://localhost:8000/stage.html" });
+  await wait(1000);
+  await evaluate(sc.send, `document.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})); window.dispatchEvent(new KeyboardEvent('keydown',{key:'g',bubbles:true})); true`);
+  await wait(300);
+  const stageCtxCount = await evaluate(sc.send, `window.__ctxCount`);
+  assert(stageCtxCount === 0, `Stage window creates no AudioContext on gesture (got ${stageCtxCount})`);
+
+  // Delete save must remove the key for good, not write a fresh lobby save.
+  await evaluate(send, `(()=>{const b=document.querySelector('[data-action="delete-save"]'); if(b)b.click(); return true;})()`);
+  await wait(200);
+  const saveAfterDelete = await evaluate(send, `localStorage.getItem('classroom-rpg-save-v1')`);
+  assert(saveAfterDelete === null, `Delete save removes the save key (got "${String(saveAfterDelete).slice(0, 40)}")`);
+  await evaluate(send, `location.reload(); true`);
+  await wait(1000);
+  const noContinue = await evaluate(send, `!document.querySelector('#start-overlay.show') && !!document.querySelector('#stage .title-screen')`);
+  assert(noContinue, "no Continue overlay after Delete save + reload");
+
+  // Structurally invalid schema-2 saves must be ignored, not crash the page.
+  const badSaves = [
+    { schema:2, rev:9, phase:'expedition', expedition:null, players:[], party:{score:0,gold:0}, settings:{} },
+    { schema:2, rev:9, phase:'expedition', expedition:{rooms:[],current:0,log:[]}, players:[null], party:{score:0,gold:0}, settings:{} },
+    { schema:2, rev:9, phase:'expedition', expedition:{rooms:[],current:0,log:{}}, players:[], party:{score:0,gold:0}, settings:{} },
+    { schema:2, rev:9, phase:'bogus', players:[], party:{score:0,gold:0}, settings:{} },
+    { schema:2, rev:9, phase:'expedition', expedition:{rooms:[],current:0,log:[]}, players:[], party:5, settings:{} },
+    { schema:2, rev:9, phase:'expedition', expedition:{rooms:{},current:0,log:[]}, players:[], party:{}, settings:{} },
+    { schema:2, rev:9, phase:'expedition', expedition:{rooms:[null],current:0,log:[]}, players:[], party:{}, settings:{} },
+    { schema:2, rev:9, phase:'expedition', expedition:{rooms:[{id:'r'}],current:5,log:[]}, players:[], party:{}, settings:{} },
+  ];
+  for (let i = 0; i < badSaves.length; i++) {
+    await evaluate(send, `localStorage.setItem('classroom-rpg-save-v1', ${JSON.stringify(JSON.stringify(badSaves[i]))}); true`);
+    await evaluate(send, `location.reload(); true`);
+    await wait(1000);
+    const recover = await evaluate(send, `({title:!!document.querySelector('#stage .title-screen'), banner:!!document.getElementById('err-banner')})`);
+    assert(recover.title && !recover.banner, `malformed save #${i} ignored, lobby renders without banner (got ${JSON.stringify(recover)})`);
+  }
+
   console.log(failures ? "\nSMOKE TEST FAILED" : "\nSMOKE TEST PASSED");
 } catch (e) {
   console.error("CRASH:", e);
@@ -136,4 +205,4 @@ try {
 } finally {
   if (edge) edge.kill();
 }
-process.exitCode = failures ? 1 : 0;
+process.exit(failures ? 1 : 0);

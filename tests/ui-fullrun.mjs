@@ -18,7 +18,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function startEdge() {
   try { rmSync(PROFILE, { recursive: true, force: true }); } catch (e) { /* may not exist */ }
   for (let attempt = 0; attempt < 4; attempt++) {
-    edge = spawn(EDGE, ["--headless=new", "--disable-gpu", "--no-sandbox", `--remote-debugging-port=${PORT}`, `--user-data-dir=${PROFILE}`, "about:blank"], { stdio: "ignore" });
+    edge = spawn(EDGE, ["--mute-audio", "--headless=new", "--disable-gpu", "--no-sandbox", `--remote-debugging-port=${PORT}`, `--user-data-dir=${PROFILE}`, "about:blank"], { stdio: "ignore" });
     for (let i = 0; i < 30; i++) {
       await wait(300);
       try {
@@ -141,6 +141,15 @@ async function driveRun(gm, stageClient = null) {
     // decide the next click
     const hasNext = await gm.eval(`!!document.querySelector('[data-action="advance-room"]:not([disabled])')`);
     if (hasNext) { await gm.eval(`document.querySelector('[data-action="advance-room"]').click()`); await wait(120); continue; }
+
+    // story step machine (episode story rooms + Random Expedition challenge/trap):
+    // CHOOSE -> approach card, SAY IT -> grade-story, LISTEN/ROLL/RESULT -> primary
+    const hasApproach = await gm.eval(`!!document.querySelector('[data-action="choose-approach"]')`);
+    if (hasApproach) { await gm.eval(`document.querySelector('[data-action="choose-approach"]').click()`); await wait(120); continue; }
+    const hasGradeStory = await gm.eval(`!!document.querySelector('[data-action="grade-story"]')`);
+    if (hasGradeStory) { await gm.eval(`document.querySelector('[data-action="grade-story"][data-value="2"]').click()`); await wait(120); continue; }
+    const hasStoryPrimary = await gm.eval(`!!document.querySelector('.primary-step[data-action="story-continue"]')`);
+    if (hasStoryPrimary) { await gm.eval(`document.querySelector('.primary-step[data-action="story-continue"]').click()`); await wait(120); continue; }
 
     const hasLang = await gm.eval(`!!document.querySelector('[data-action="judge-lang"]')`);
     if (hasLang) {
@@ -307,10 +316,10 @@ try {
       let clicked = "none";
       if (step === "CHOOSE") {
         clicked = (await gmX.eval(`(()=>{
-          const b=document.querySelector('[data-action="choose-approach"]');
-          if (b) { b.click(); return true; }
-          const a=document.querySelector('[data-action="primary-attack"]:not([disabled])');
-          if (a) { a.click(); return true; }
+          if (document.querySelector('[data-action="choose-approach"]')) {
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+            return true;
+          }
           const s=document.querySelector('[data-action="use-skill"]:not([disabled])');
           if (s) { s.click(); return true; }
           return false;
@@ -346,6 +355,36 @@ try {
     assert(actions >= 10, label + ": drove at least 10 actions (got " + actions + ")");
     assert(await gmX.eval(`(()=>{const b=window.__lastBc; return !!(b&&b.state&&!('history' in b.state));})()`), label + ": broadcast payload has no history");
     assert(await gmX.eval(`(()=>{const raw=localStorage.getItem('classroom-rpg-save-v1'); if(!raw)return true; const p=JSON.parse(raw); return !('history' in p);})()`), label + ": saved JSON has no history");
+
+    // ---- rev survives reset; delete-save removes the key; Stage must follow ----
+    const revBefore = await gmX.eval(`JSON.parse(localStorage.getItem('classroom-rpg-save-v1')).rev`);
+    assert(revBefore >= 20, label + ": advanced GM past rev 20 before reset (got rev " + revBefore + ")");
+    await gmX.eval(`(()=>{const b=document.getElementById('start-new'); if(b)b.click(); return true;})()`);
+    await waitFor(gmX, `!!document.querySelector('[data-action="quick-add-4"]')`, 6000);
+    const revAfterNew = await gmX.eval(`JSON.parse(localStorage.getItem('classroom-rpg-save-v1')).rev`);
+    assert(revAfterNew >= revBefore, label + ": New Game keeps rev monotonic (before " + revBefore + " after " + revAfterNew + ")");
+    const stageTitle = await waitFor(stageX, `!!document.querySelector('#stage .title-screen') || /No players yet/.test(document.body.textContent)`, 4000);
+    assert(stageTitle, label + ": Stage followed New Game reset (shows lobby/title, not stale recap)");
+    await gmX.eval(`(()=>{const b=document.querySelector('[data-action="delete-save"]'); if(b)b.click(); return true;})()`);
+    await wait(300);
+    const saveAfterDel = await gmX.eval(`localStorage.getItem('classroom-rpg-save-v1')`);
+    assert(saveAfterDel === null, label + ": Delete save removes the save key");
+    const stageStillLive = await waitFor(stageX, `!!document.querySelector('#stage .title-screen') || /No players yet/.test(document.body.textContent)`, 4000);
+    assert(stageStillLive, label + ": Stage still live after Delete save");
+
+    // ---- D15: GM reload with cleared storage = new session; Stage must follow ----
+    await gmX.eval(`localStorage.removeItem('classroom-rpg-save-v1'); true`);
+    await cG.send("Page.navigate", { url: gmUrl });
+    await wait(600);
+    await waitFor(gmX, `!!document.querySelector('[data-action="quick-add-4"]')`, 6000);
+    await gmX.eval(`document.querySelector('[data-action="quick-add-4"]').click()`);
+    await waitFor(gmX, `document.querySelectorAll('.player-row').length >= 4`, 6000);
+    // Stage should accept the new session (different id, lower rev) and show lobby
+    const stageAfterReload = await waitFor(stageX, `!!document.querySelector('#stage .title-screen') || /No players yet/.test(document.body.textContent)`, 4000);
+    assert(stageAfterReload, label + ": Stage accepted the new GM session after reload (shows lobby/title)");
+    const gmSession = await gmX.eval(`(()=>{const p=JSON.parse(localStorage.getItem('classroom-rpg-save-v1')); return p?p.session:null;})()`);
+    assert(!!gmSession, label + ": published state carries a session id (got " + gmSession + ")");
+
     phase3Ok.push(label);
     phase3Latency.push(...lat);
     return actions;
@@ -370,4 +409,4 @@ try {
 
 if (!phase2Done) console.error("NOT TESTED: two-window layout (BroadcastChannel) could not be driven headlessly in this environment.");
 console.log(failures ? `\n${failures} FAILURES` : "\nALL FULL-RUN TESTS PASSED");
-process.exitCode = failures ? 1 : 0;
+process.exit(failures ? 1 : 0);

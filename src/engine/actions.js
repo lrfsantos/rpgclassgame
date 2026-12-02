@@ -4,6 +4,7 @@ import { getContent } from "./content.js";
 import { generateExpedition } from "./expedition.js";
 import { buildEpisodeExpedition } from "./episode.js";
 import { Dice, newSeed } from "./rng.js";
+import { nextStoryActor } from "./view.js";
 
 const BASE_DIFFICULTY = 10;
 
@@ -153,6 +154,8 @@ export function setSettings(patch) {
     if (patch.languageCheck !== undefined) s.settings.languageCheck = patch.languageCheck;
     if (patch.spotlight !== undefined) s.settings.spotlight = Math.max(1, Math.min(12, patch.spotlight));
     if (patch.npcCompanion !== undefined) s.settings.npcCompanion = !!patch.npcCompanion;
+    if (patch.startersOnStage !== undefined) s.settings.startersOnStage = !!patch.startersOnStage;
+    if (patch.tutorialTips !== undefined) s.settings.tutorialTips = !!patch.tutorialTips;
     return s;
   });
 }
@@ -231,11 +234,16 @@ export function startEpisode(episodeId) {
     s.expedition.npcId = null;
     s.expedition.mode = "episode";
     s.expedition.flags = {};
+    s.expedition.items = [];
+    s.expedition.outcome = null;
     s.expedition.step = "listen";
     s.expedition.storyChoices = null;
     s.expedition.storyChoiceId = null;
     s.expedition.storyActor = null;
     s.expedition.storyDiffBonus = 0;
+    s.expedition.talkDown = false;
+    s.expedition.talkDownFailed = false;
+    s.expedition.reshuffle = 0;
 
     log(s, `${ep.name}: ${ep.flavour}`, "system");
     maybeAddNpc(s);
@@ -246,21 +254,34 @@ export function startEpisode(episodeId) {
 
 // ---------- episode story steps (LISTEN -> CHOOSE -> SAY IT -> ROLL -> RESULT) ----------
 
-// GM primary button. Behavior depends on the current step.
+// GM primary button. Behavior depends on the current step. Works for episode
+// story rooms AND Random Expedition challenge/trap rooms converted to the story
+// machine (step machine keyed on roomStatus==="story" + exp.step).
 export function storyContinue() {
   return mutate((s) => {
     const exp = s.expedition;
-    if (!exp || exp.mode !== "episode") return s;
+    if (!exp) return s;
     if (exp.step === "listen" && exp.roomStatus === "story") {
-      // choose a rotating actor for this scene
-      const alive = aliveHumans(s);
-      if (alive.length === 0) return s;
-      exp.storyActor = alive[exp.challengeIndex % alive.length].id;
+      // choose a rotating actor for this scene (S4: shared with the Stage banner)
+      const pick = nextStoryActor(s);
+      if (!pick) return s;
+      exp.storyActor = pick.id;
       exp.step = "choose";
       log(s, `${playerById(s, exp.storyActor).name} picks the approach.`, "system");
     } else if (exp.step === "roll" && exp.roomStatus === "story") {
-      applyStoryOutcome(s);
-      exp.step = "result";
+      doStoryRoll(s);
+    } else if (exp.talkDownFailed) {
+      // talk-down failed: resume the normal combat (the monster attacks)
+      exp.talkDownFailed = false;
+      exp.roomStatus = "combat";
+      exp.actionPhase = "choosing";
+      if (!exp.monster) spawnMonster(s);
+      else if (!exp.spotlight || exp.spotlight.length === 0) {
+        buildSpotlight(s);
+        exp.spotlightIndex = 0;
+        startActor(s);
+      }
+      log(s, "The talk fails — the monster attacks!", "combat");
     } else if (exp.step === "result" || ["cleared", "defeat"].includes(exp.roomStatus)) {
       advanceAfterRoom(s, "cleared");
     }
@@ -268,12 +289,144 @@ export function storyContinue() {
   });
 }
 
-// CHOOSE: pick one approach card (keys 1-4). Sets the pending roll.
+// ROLL action: the d20 decides the story outcome (D4). English only raised the
+// odds. forceD20 is for tests (rollStory(20) / rollStory(1) deterministic).
+export function rollStory(forceD20) {
+  return mutate((s) => {
+    const exp = s.expedition;
+    if (!exp || exp.roomStatus !== "story" || exp.step !== "roll") return s;
+    doStoryRoll(s, forceD20);
+    exp.step = "result";
+    return s;
+  });
+}
+
+// Shared internals: resolves the d20, records the outcome (text/item/bridge),
+// applies Spark at roll time and advances past the story room. Never calls
+// mutate (callers already hold a state snapshot).
+function doStoryRoll(s, forceD20) {
+  const exp = s.expedition;
+  resolveStoryRoll(s, forceD20);
+  const r = exp.lastRoll;
+  if (!r) return;
+  const room = currentRoom(s);
+  const td = exp.talkDown ? (room.event.talkDown || null) : null;
+  const choice = td || ((room.event.choices || []).find((c) => c.id === exp.storyChoiceId) || {});
+  let text = r.success ? choice.onGood : choice.onBad;
+  if (r.crit) text = (text || "") + " " + pickNarration(s, "crit", {});
+  else if (r.fumble) text = (text || "") + " " + pickNarration(s, "fumble", {});
+  let item = null;
+  if (r.success && (choice.grants || choice.flag)) {
+    const flag = choice.grants ? choice.grants.flag : choice.flag;
+    const label = choice.grants && choice.grants.label ? choice.grants.label : flag;
+    exp.flags[flag] = true;
+    item = { flag, label };
+    if (!exp.items) exp.items = [];
+    exp.items.push(item);
+  }
+  exp.outcome = { success: r.success, crit: r.crit, fumble: r.fumble, text: text || "", item, bridge: room.bridge || "" };
+  // Spark at roll time (D4): +4 success, +6 crit, +1 otherwise.
+  if (r.success) {
+    s.party.score += (r.crit ? 6 : 4);
+    log(s, `Spark +${r.crit ? 6 : 4} — the story moves forward.`, "challenge");
+  } else {
+    s.party.score += 1;
+    log(s, `Spark +1 — a stumble, but the story continues.`, "challenge");
+  }
+  if (td) {
+    // Talk it down: success clears the room (scene won); failure resumes combat.
+    if (r.success) {
+      exp.roomStatus = "cleared";
+      exp.activePlayerId = null;
+      exp.actionPhase = "idle";
+      exp.challengeIndex += 1;
+      exp.talkDown = false;
+      fireCombatSceneOutcome(s, true);
+    } else {
+      exp.talkDownFailed = true;
+      exp.roomStatus = "story";
+      exp.step = "result";
+      return;
+    }
+  } else {
+    // Random Expedition challenge/trap rooms: apply the room reward on top of Spark
+    const ak = room.event.approachKind;
+    if (ak === "challenge") {
+      if (r.success) {
+        for (const a of allAlive(s)) a.hp = Math.min(a.maxHp, a.hp + 2);
+        log(s, `${playerById(s, r.playerId).name} masters the challenge! Party heals 2.`, "challenge");
+      } else {
+        log(s, "The challenge proves too tricky this time.", "challenge");
+      }
+    } else if (ak === "trap") {
+      if (r.success) {
+        log(s, `${playerById(s, r.playerId).name} dodges the trap!`, "trap");
+      } else {
+        const dmg = new Dice(newSeed()).roll(6);
+        const actor = playerById(s, r.playerId);
+        actor.hp = Math.max(0, actor.hp - dmg);
+        if (exp.outcome) { exp.outcome.trapDmg = dmg; exp.outcome.trapActor = actor.name; }
+        log(s, pickNarration(s, "trapFail", { player: actor.name }), "trap");
+        log(s, `${actor.name} takes ${dmg} damage from the trap.`, "trap");
+      }
+    }
+    exp.roomStatus = "cleared";
+    exp.activePlayerId = null;
+    exp.actionPhase = "idle";
+    exp.challengeIndex += 1;
+  }
+}
+
+// TALK IT DOWN (M3b): from an episode combat CHOOSE, the class may try to talk
+// the monster down instead of fighting. Runs through the story step machine
+// (sayit -> roll -> result). Success clears the room with the scene outcome;
+// failure resumes normal combat.
+export function chooseTalkDown() {
+  return mutate((s) => {
+    const exp = s.expedition;
+    const room = currentRoom(s);
+    if (!exp || exp.mode !== "episode" || exp.roomStatus !== "combat" || exp.actionPhase !== "choosing") return s;
+    const td = room.event.talkDown;
+    if (!td) return s;
+    exp.talkDown = true;
+    exp.storyActor = exp.activePlayerId;
+    exp.pending = {
+      playerId: exp.activePlayerId,
+      choiceId: "talk-down",
+      stat: td.stat,
+      difficulty: td.difficulty,
+      kind: "talk",
+      effect: "room",
+    };
+    exp.langPrompt = { text: td.text, target: td.target, example: td.example };
+    exp.langBonus = 0;
+    exp.assistBonus = 0;
+    exp.roomStatus = "story";
+    exp.step = "sayit";
+    log(s, `Say it! ${td.text}`, "language");
+    return s;
+  });
+}
+
+// RESHUFFLE (M3b): bump the options seed so a new set of approach cards shows.
+// Used in story and challenge/trap rooms when the class wants fresh options.
+export function reshuffleOptions() {
+  return mutate((s) => {
+    const exp = s.expedition;
+    if (!exp) return s;
+    exp.reshuffle = (exp.reshuffle || 0) + 1;
+    log(s, "The options are shuffled.", "system");
+    return s;
+  });
+}
+
+// CHOOSE: pick one approach card (keys 1-4). Sets the pending roll. Works for
+// episode story rooms and Random Expedition challenge/trap story rooms.
 export function chooseStoryApproach(choiceId) {
   return mutate((s) => {
     const exp = s.expedition;
     const room = currentRoom(s);
-    if (!exp || exp.mode !== "episode" || exp.roomStatus !== "story" || exp.step !== "choose") return s;
+    if (!exp || exp.roomStatus !== "story" || exp.step !== "choose") return s;
     const choice = (room.event.choices || []).find((c) => c.id === choiceId);
     if (!choice) return s;
     exp.storyChoiceId = choiceId;
@@ -294,34 +447,28 @@ export function chooseStoryApproach(choiceId) {
   });
 }
 
-// SAY IT: teacher grades Weak(0)/Good(2)/Great(4) with keys 1/2/3. Rolls the d20.
+// SAY IT: teacher grades Weak(0)/Good(2)/Great(4) with keys 1/2/3. English only
+// raises the odds; the d20 decides success at the ROLL step (D4).
 export function gradeStory(bonus) {
   return mutate((s) => {
     const exp = s.expedition;
-    if (!exp || exp.mode !== "episode" || exp.roomStatus !== "story" || exp.step !== "sayit") return s;
+    if (!exp || exp.roomStatus !== "story" || exp.step !== "sayit") return s;
     exp.langBonus = bonus;
     exp.langPrompt = null;
-    const room = currentRoom(s);
-    const choice = (room.event.choices || []).find((c) => c.id === exp.storyChoiceId) || {};
-    const actor = playerById(s, exp.pending.playerId);
-    const good = bonus >= 2;
-    if (choice.onGood && good) log(s, choice.onGood, "challenge");
-    else if (choice.onBad && !good) log(s, choice.onBad, "challenge");
-    if (good && choice.flag) exp.flags[choice.flag] = true;
-    // roll the d20 (shown during ROLL step)
-    resolveStoryRoll(s);
+    exp.lastRoll = null;
+    exp.outcome = null;
     exp.step = "roll";
     return s;
   });
 }
 
-function resolveStoryRoll(s) {
+function resolveStoryRoll(s, forceD20) {
   const exp = s.expedition;
   const p = exp.pending;
   if (!p) return;
   const actor = playerById(s, p.playerId);
   const dice = new Dice(newSeed());
-  const d20 = dice.roll(20);
+  const d20 = forceD20 != null ? forceD20 : dice.roll(20);
   const mod = statMod(actor, p.stat);
   const total = d20 + mod + exp.langBonus + exp.assistBonus;
   const crit = d20 === 20;
@@ -332,23 +479,6 @@ function resolveStoryRoll(s) {
   if (crit) log(s, `${verb} - CRIT! ${pickNarration(s, "crit", {})}`, "combat");
   else if (fumble) log(s, `${verb} - ${pickNarration(s, "fumble", {})}`, "combat");
   else log(s, `${verb} - ${success ? "success!" : "fail."}`, "combat");
-}
-
-function applyStoryOutcome(s) {
-  const exp = s.expedition;
-  const r = exp.lastRoll;
-  if (!r) return;
-  if (r.success) {
-    s.party.score += (r.crit ? 6 : 4);
-    log(s, `Spark +${r.crit ? 6 : 4} — the story moves forward.`, "challenge");
-  } else {
-    s.party.score += 1;
-    log(s, `Spark +1 — a stumble, but the story continues.`, "challenge");
-  }
-  exp.roomStatus = "cleared";
-  exp.activePlayerId = null;
-  exp.actionPhase = "idle";
-  exp.challengeIndex += 1;
 }
 
 function maybeAddNpc(s) {
@@ -381,11 +511,16 @@ function enterCurrentRoom(s) {
   s.expedition.assistBonus = 0;
   s.expedition.assistUsed = [];
   s.expedition.lastRoll = null;
+  s.expedition.outcome = null;
   // reset story-scene state so a combat/other room never shows stale cards
   s.expedition.storyChoices = null;
   s.expedition.storyChoiceId = null;
   s.expedition.storyActor = null;
   s.expedition.storyDiffBonus = 0;
+  s.expedition.scenePromptDone = false;
+  s.expedition.sceneOutcomeFired = false;
+  s.expedition.talkDown = false;
+  s.expedition.talkDownFailed = false;
 
   // episode conditional scenes: resolve difficulty/flavour from flags at entry
   if (ev.conditional) {
@@ -425,16 +560,27 @@ function enterCurrentRoom(s) {
     s.expedition.spotlightIndex = 0;
     startActor(s);
   } else if (ev.type === "challenge" || ev.type === "trap") {
-    s.expedition.roomStatus = ev.type;
     const alive = aliveHumans(s);
-    if (alive.length > 0) {
-      s.expedition.activePlayerId = alive[s.expedition.challengeIndex % alive.length].id;
-      s.expedition.actionPhase = "choosing";
-      const actor = playerById(s, s.expedition.activePlayerId);
-      log(s, `${actor.name} faces the ${ev.type}!`, ev.type);
-    } else {
+    if (alive.length === 0) {
       s.expedition.roomStatus = "cleared";
+      log(s, "Everyone is dazed — the party slips through.", "system");
+      return;
     }
+    // Convert to the story step machine (D12): the class picks an approach from
+    // the themed pool, speaks, then the d20 decides; room rewards apply in
+    // doStoryRoll (challenge heals, trap damages).
+    const pool = ((getContent().approaches || {})[ev.type] || []).slice();
+    ev.choices = pool;
+    ev.approachKind = ev.type;
+    s.expedition.roomStatus = "story";
+    s.expedition.step = "listen";
+    s.expedition.storyChoices = ev.choices;
+    s.expedition.storyChoiceId = null;
+    s.expedition.storyActor = null;
+    s.expedition.lastRoll = null;
+    s.expedition.activePlayerId = null;
+    s.expedition.actionPhase = "idle";
+    log(s, room.flavour, ev.type);
   } else if (ev.type === "rest") {
     for (const p of s.players) { p.hp = p.maxHp; p.focus = p.maxFocus; }
     s.party.score += 2;
@@ -561,12 +707,18 @@ function applyAction(s, playerId, skillId, opts = {}) {
     resolveRoll(s, exp.langBonus, exp.assistBonus, opts.forceD20 || null);
   } else {
     exp.actionPhase = "acting";
-    exp.langPrompt = currentRoom(s).event.scenePrompt || pickLangPrompt(s);
-    exp.langBonus = 0;
+    const scenePrompt = currentRoom(s).event.scenePrompt;
+    if (scenePrompt && !exp.scenePromptDone) {
+      exp.scenePromptDone = true;
+      exp.langPrompt = scenePrompt;
+      exp.lastAction.wasScenePrompt = true;
+    } else {
+      exp.langPrompt = pickLangPrompt(s);
+      exp.lastAction.wasScenePrompt = false;
+    }
     log(s, `Say it! ${exp.langPrompt.text}`, "language");
   }
 }
-
 export function chooseAction(playerId, skillId) {
   return mutate((s) => {
     const exp = s.expedition;
@@ -591,18 +743,6 @@ export function judgeLanguage(bonus) {
     const actor = playerById(s, exp.pending.playerId);
     const key = bonus >= 4 ? "languageGood" : bonus >= 2 ? "languageMid" : "languageWeak";
     log(s, pickNarration(s, key, { player: actor.name }), "language");
-    // episode story scenes: the English grade decides the narrated outcome + flags
-    // (applies to story AND combat scenes that carry an onGood/onBad outcome)
-    {
-      const room = currentRoom(s);
-      const scene = room.event.scene;
-      const good = bonus >= 2;
-      if (scene) {
-        if (scene.onGood && good) log(s, scene.onGood, "challenge");
-        else if (scene.onBad && !good) log(s, scene.onBad, "challenge");
-        if (good && scene.flags) Object.assign(exp.flags || (exp.flags = {}), scene.flags);
-      }
-    }
     resolveRoll(s, bonus, exp.assistBonus, null);
     return s;
   });
@@ -611,9 +751,14 @@ export function judgeLanguage(bonus) {
 export function grantAssist(assisterId) {
   return mutate((s) => {
     const exp = s.expedition;
-    if (!exp || exp.actionPhase !== "acting" || !exp.pending) return s;
+    if (!exp || !exp.pending) return s;
+    // combat/challenge/trap use actionPhase "acting"; story uses step "sayit"/"roll"
+    const story = exp.mode === "episode" && exp.roomStatus === "story" && (exp.step === "sayit" || exp.step === "roll");
+    const acting = exp.actionPhase === "acting" || story;
+    if (!acting) return s;
     if (exp.assistBonus >= 2 || exp.assistUsed.includes(assisterId)) return s;
-    if (assisterId === exp.activePlayerId) return s;
+    const actorId = story ? exp.storyActor : exp.activePlayerId;
+    if (assisterId === actorId) return s;
     const a = playerById(s, assisterId);
     if (!a || a.npc) return s;
     // dazed players may still assist (they just cannot act)
@@ -797,6 +942,7 @@ function proceedToNextRound(s) {
     exp.roomStatus = "cleared";
     exp.activePlayerId = null;
     exp.actionPhase = "idle";
+    fireCombatSceneOutcome(s, true);
     return;
   }
   exp.round += 1;
@@ -817,6 +963,7 @@ function onMonsterDown(s) {
   s.expedition.roomStatus = "cleared";
   s.expedition.activePlayerId = null;
   s.expedition.actionPhase = "idle";
+  fireCombatSceneOutcome(s, true);
 }
 
 function onDefeat(s) {
@@ -824,6 +971,29 @@ function onDefeat(s) {
   s.expedition.roomStatus = "defeat";
   s.expedition.activePlayerId = null;
   s.expedition.actionPhase = "idle";
+  fireCombatSceneOutcome(s, false);
+}
+
+// D6: an episode combat scene's onGood/onBad fire ONCE, when the combat ends
+// (not on every graded action). onGood also sets any scene flags.
+function fireCombatSceneOutcome(s, won) {
+  const exp = s.expedition;
+  if (!exp || exp.mode !== "episode") return;
+  const room = currentRoom(s);
+  const scene = room && room.event && room.event.scene;
+  if (!scene) return;
+  if (exp.sceneOutcomeFired) return;
+  exp.sceneOutcomeFired = true;
+  if (won && scene.onGood) {
+    log(s, scene.onGood, "challenge");
+    if (scene.flags) Object.assign(exp.flags || (exp.flags = {}), scene.flags);
+    // F5: expose the combat outcome (text + bridge) so the Stage can show a
+    // RESULT beat with the scene's bridge at the room's end.
+    exp.outcome = { success: true, crit: false, fumble: false, text: scene.onGood, item: null, bridge: room.bridge || "" };
+  } else if (!won && scene.onBad) {
+    log(s, scene.onBad, "challenge");
+    exp.outcome = { success: false, crit: false, fumble: false, text: scene.onBad, item: null, bridge: room.bridge || "" };
+  }
 }
 
 // Teacher tool: undo the last action and re-resolve it with a fresh die,
@@ -858,9 +1028,7 @@ export function rerollLast() {
 export function advanceRoom() {
   return mutate((s) => {
     if (s.phase !== "expedition") return s;
-    const st = s.expedition.roomStatus;
-    if (!["cleared", "defeat"].includes(st)) return s;
-    advanceAfterRoom(s, st);
+    advanceAfterRoom(s, "cleared");
     return s;
   });
 }
@@ -921,9 +1089,9 @@ export function adjustScore(delta) {
 
 // Teacher tool: send a free-text narration line to the Stage.
 export function narrate(text) {
+  const t = (text || "").trim();
+  if (!t) return false; // no-op: don't burn a rev or an undo slot
   return mutate((s) => {
-    const t = (text || "").trim();
-    if (!t) return s;
     log(s, t, "narrate");
     return s;
   });
@@ -941,10 +1109,12 @@ export function backToLobby() {
 
 export function deleteSave() {
   localStorage.removeItem("classroom-rpg-save-v1");
-  return mutate((s) => {
+  const result = mutate((s) => {
     Object.assign(s, newGameState());
     return s;
   });
+  localStorage.removeItem("classroom-rpg-save-v1");
+  return result;
 }
 
 export { undo }; // passthrough to the state layer for the GM tools

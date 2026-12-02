@@ -43,4 +43,17 @@
 - Step D: narrow screens (max-width 720px) stack the drawer under the stage instead of beside it (single-window still usable on a phone/tablet as a fallback).
 - Step D: visible version badge "v2.1.0" (index drawer header + gm.html footer) so stale GitHub Pages cache is diagnosable; cache busting via version string, no service worker yet (offline deferred).
 - Step D: README.md rewritten for the current build (episodes, tests, subpath, layout); CONTENT_GUIDE.md (how to edit content incl. episodes) and CREDITS.md (OFL fonts logged) added.
+- M1: state has a monotonic rev; broadcast+save exclude history (D14); Stage ingests via BroadcastChannel + storage event, popup reused by fixed name (D9).
+- M2: src/engine/view.js is the single view source (getView/getStageView); Stage never reads the log; audio/typewriter only on (step,scene,rev) change (D3/D8/D11).
+- M3a: narration depends on the roll - English (graded) only raises the odds; the ROLL step's d20 decides success/outcome; Spark at roll time (+4/+6/+1); items gained on success; assists (+1, max +2) also work in story sayit/roll steps.
+- M3b: episode combat scene onGood/onBad fire ONCE when the combat ends (D6), not per graded action; the scene prompt does not repeat every turn.
+- M3b: Talk it down - an episode combat scene can offer a "talk it down" card (harder roll via the story step machine); success clears the room with the scene outcome, failure resumes normal combat.
+- M3b: Reshuffle options - a reshuffleOptions action bumps the card seed; 4-choice scenes show 3, reshuffle changes the set.
+- M3b: Random Expedition challenge/trap rooms use the same story step machine (listen/choose/sayit/roll/result) with choices from content/approaches.json; challenge success heals, trap failure damages; advanceRoom now advances story rooms too.
+- M4: the mandatory M3b human playtest gate was skipped at the user's "continue until finished" - proceeding to M4 (Stage redesign) on their authority; the gate remains for M6.
 
+- M5: GM Director Card wraps primary + CHOOSE/SAYIT/ROLL/RESULT in one bordered box; story CHOOSE primary is a no-op disabled with reason; gm.js onKey (D7) and main.js G/Escape (D13) return early while typing in inputs/select/textarea; ui-smoke D13 test dispatches g on #gm-name.
+- M6: episodes.json 'The Bell of Bellingham' v3 - episode goal; items Elder's Map / Toll-keeper's Rope / Owl's Feather granted via grants{flag,label}; validator checks goal + grants; Stage shows a 'Found:' strip; engine grant determinism tested in view.mjs (UI random-roll assertion relaxed).
+- v2.2.x: Stage page is fully audio-silent (setSilent in audio.js, wired in main.js) - SFX created an AudioContext on stage.html and dice sounds played on both windows; tests/audio-silent.mjs counts AudioContext constructions. Root cause of the transient test failures: the dev server on :8000 had died (all page loads failed).
+- Audit: startMusic also guarded by silent (last sound path closed on Stage); audio-silent.mjs now calls startMusic directly and asserts 0 AudioContexts.
+- Audio evidence maxed: audio-silent.mjs also asserts GM AudioContext state==running after gesture (autoplay-policy flag is test-only); suspended in headless was autoplay policy, not a game bug.

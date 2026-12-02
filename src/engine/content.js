@@ -16,6 +16,7 @@ const FILES = [
   "vocabulary.json",
   "prompts.json",
   "episodes.json",
+  "approaches.json",
 ];
 
 const STATS = ["might", "agility", "mind", "heart"];
@@ -32,6 +33,7 @@ const VALIDATORS = {
   "vocabulary.json": validateVocabulary,
   "prompts.json": validatePrompts,
   "episodes.json": validateEpisodes,
+  "approaches.json": validateApproaches,
 };
 
 let cache = null;
@@ -79,6 +81,7 @@ function buildIndex(loaded) {
   const monsters = loaded["monsters.json"].monsters;
   const decks = loaded["rooms.json"].decks;
   const episodes = loaded["episodes.json"] ? loaded["episodes.json"].episodes : [];
+  const approaches = loaded["approaches.json"] ? loaded["approaches.json"].pools : {};
   const skillById = new Map(skills.map((s) => [s.id, s]));
   const classById = new Map(classes.map((c) => [c.id, c]));
   const deckById = new Map(decks.map((d) => [d.id, d]));
@@ -129,10 +132,35 @@ function buildIndex(loaded) {
     playerNames: loaded["prompts.json"].playerNames,
     narrations: loaded["prompts.json"].narrations,
     episodes,
+    approaches,
   };
 }
 
 const SCENE_KINDS = ["story", "combat"];
+const POOL_KINDS = ["challenge", "trap"];
+const APPROACH_KEYS = ["id", "kind", "label", "stat", "difficulty", "text", "starter", "target", "example", "onGood", "onBad"];
+function validateApproaches(data) {
+  if (!data.pools || typeof data.pools !== "object") return ["missing object 'pools'"];
+  const errs = [];
+  for (const kind of POOL_KINDS) {
+    const pool = data.pools[kind];
+    errs.push(...fail(Array.isArray(pool) && pool.length >= 4, `approaches.json: pool "${kind}" needs at least 4 choices`));
+    if (!Array.isArray(pool)) continue;
+    const seen = new Set();
+    pool.forEach((c, i) => {
+      errs.push(...fail(!seen.has(c.id), `approaches.json: ${kind} duplicate choice id "${c.id}"`));
+      seen.add(c.id);
+      errs.push(
+        ...fail(APPROACH_KEYS.filter((k) => k !== "difficulty").every((key) => typeof c[key] === "string"), `approaches.json: ${kind}[${i}] needs ${APPROACH_KEYS.filter((x) => x !== "difficulty").join("/")} as strings`),
+        ...fail(c.kind === kind, `approaches.json: ${kind}[${i}] choice kind must be "${kind}"`),
+        ...fail(STATS.includes(c.stat), `approaches.json: ${kind} choice ${c.id} bad stat "${c.stat}"`),
+        ...fail(Number.isFinite(c.difficulty), `approaches.json: ${kind} choice ${c.id} needs numeric difficulty`)
+      );
+    });
+  }
+  return errs;
+}
+
 const CHOICE_KEYS = ["id", "label", "stat", "difficulty", "text", "target", "example", "onGood", "onBad"];
 function validateEpisodes(data) {
   if (!Array.isArray(data.episodes)) return ["missing array 'episodes'"];
@@ -144,6 +172,7 @@ function validateEpisodes(data) {
     errs.push(
       ...fail(typeof ep.id === "string" && ep.id, `[${i}] missing id`),
       ...fail(typeof ep.name === "string" && ep.name, `episode ${ep.id}: missing name`),
+      ...fail(typeof ep.goal === "string" && ep.goal, `episode ${ep.id}: missing goal (shown on Stage)`),
       ...fail(Array.isArray(ep.scenes) && ep.scenes.length >= 3, `episode ${ep.id}: need at least 3 scenes`),
       ...fail(Array.isArray(ep.scenes) && ep.scenes.every((sc) => SCENE_KINDS.includes(sc.kind) && typeof sc.id === "string" && typeof sc.flavour === "string"), `episode ${ep.id}: every scene needs id, kind (story|combat), flavour`)
     );
@@ -163,6 +192,8 @@ function validateEpisodes(data) {
             errs.push(...fail(CHOICE_KEYS.filter((k) => k !== "difficulty").every((key) => typeof c[key] === "string"), `episode ${ep.id}: scene ${sc.id} choice ${c.id || k} needs ${CHOICE_KEYS.filter((x) => x !== "difficulty").join("/")} as strings`));
             errs.push(...fail(STATS.includes(c.stat), `episode ${ep.id}: scene ${sc.id} choice ${c.id} bad stat "${c.stat}"`));
             errs.push(...fail(Number.isFinite(c.difficulty), `episode ${ep.id}: scene ${sc.id} choice ${c.id} needs numeric difficulty`));
+            errs.push(...fail(c.flag === undefined || typeof c.flag === "string", `episode ${ep.id}: scene ${sc.id} choice ${c.id} flag must be a string`));
+            errs.push(...fail(c.grants === undefined || (c.grants && typeof c.grants.flag === "string" && typeof c.grants.label === "string"), `episode ${ep.id}: scene ${sc.id} choice ${c.id} grants needs {flag, label} strings`));
           });
         }
       } else {
@@ -172,9 +203,27 @@ function validateEpisodes(data) {
         );
       }
       errs.push(
-        ...fail(sc.conditional === undefined || (typeof sc.conditional.flag === "string" && sc.conditional.whenSet && sc.conditional.whenUnset), `episode ${ep.id}: scene ${sc.id} conditional needs {flag, whenSet, whenUnset}`)
+        ...fail(sc.conditional === undefined || (typeof sc.conditional.flag === "string" && sc.conditional.whenSet && sc.conditional.whenUnset), `episode ${ep.id}: scene ${sc.id} conditional needs {flag, whenSet, whenUnset}`),
+        ...fail(j >= ep.scenes.length - 1 || (typeof sc.bridge === "string" && sc.bridge.trim().length > 0), `episode ${ep.id}: scene ${sc.id} needs a bridge string (every scene except the last)`),
+        ...fail(j >= ep.scenes.length - 1 || sc.bridge === undefined || sc.bridge.split(/\s+/).length <= 22, `episode ${ep.id}: scene ${sc.id} bridge must be <= 22 words (got ${sc.bridge ? sc.bridge.split(/\s+/).length : 0})`)
       );
     });
+    // S5: warn when a granted flag is never read by any scene's conditional
+    // (a reward the story never reacts to is dead content).
+    const granted = new Set();
+    const read = new Set();
+    ep.scenes.forEach((sc) => {
+      if (sc.conditional && sc.conditional.flag) read.add(sc.conditional.flag);
+      if (Array.isArray(sc.choices)) {
+        sc.choices.forEach((c) => {
+          if (c && c.flag) granted.add(c.flag);
+          if (c && c.grants && c.grants.flag) granted.add(c.grants.flag);
+        });
+      }
+    });
+    for (const g of granted) {
+      if (!read.has(g)) console.warn(`content/episodes.json: episode ${ep.id} grants flag "${g}" but no scene's conditional reads it`);
+    }
   });
   return errs;
 }

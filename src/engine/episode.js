@@ -16,12 +16,14 @@ export function buildEpisodeExpedition(episode) {
         name: sc.flavour,
         flavour: sc.flavour,
         level: sc.level || 1,
+        bridge: sc.bridge || "",
         event: {
           type: "combat",
           monsterTemplate: m,
           monsterName: m ? m.name : sc.monsterId,
           scenePrompt: sc.prompt,
           scene: { onGood: sc.onGood, onBad: sc.onBad },
+          talkDown: sc.talkDown || null,
         },
       };
     }
@@ -31,6 +33,7 @@ export function buildEpisodeExpedition(episode) {
       name: sc.flavour,
       flavour: sc.flavour,
       level: 1,
+      bridge: sc.bridge || "",
       event: {
         type: "story",
         choices: sc.choices || [],
@@ -46,6 +49,7 @@ export function buildEpisodeExpedition(episode) {
     deckName: episode.name,
     episodeId: episode.id,
     episodeName: episode.name,
+    goal: episode.goal || "",
     mode: "episode",
     rooms,
     current: 0,

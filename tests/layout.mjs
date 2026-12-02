@@ -27,7 +27,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function startEdge() {
   try { rmSync(PROFILE, { recursive: true, force: true }); } catch (e) {}
   for (let attempt = 0; attempt < 4; attempt++) {
-    edge = spawn(EDGE, ["--headless=new", "--disable-gpu", "--no-sandbox", `--remote-debugging-port=${PORT}`, `--user-data-dir=${PROFILE}`, "about:blank"], { stdio: "ignore" });
+    edge = spawn(EDGE, ["--mute-audio", "--headless=new", "--disable-gpu", "--no-sandbox", `--remote-debugging-port=${PORT}`, `--user-data-dir=${PROFILE}`, "about:blank"], { stdio: "ignore" });
     for (let i = 0; i < 30; i++) {
       await wait(300);
       try { const res = await fetch(`${HTTP}/json`); const list = await res.json(); if (list.some((t) => t.type === "page")) return; } catch (e) {}
@@ -159,7 +159,10 @@ try {
     const hasMonster = await evalJs(c.send, `!!document.querySelector('.stage .battle-enemies .enemy-slot canvas')`);
     if (hasMonster) { found = true; break; }
     const actions = [
-      `(()=>{const b=document.querySelector('[data-action="advance-room"]'); if(b){b.click(); return true;} return false;})()`,
+      `(()=>{const b=document.querySelector('[data-action="advance-room"]:not([disabled])'); if(b){b.click(); return true;} return false;})()`,
+      `(()=>{const b=document.querySelector('[data-action="choose-approach"]'); if(b){b.click(); return true;} return false;})()`,
+      `(()=>{const b=document.querySelector('[data-action="grade-story"][data-value="2"]'); if(b){b.click(); return true;} return false;})()`,
+      `(()=>{const b=document.querySelector('.primary-step[data-action="story-continue"]'); if(b){b.click(); return true;} return false;})()`,
       `(()=>{const b=document.querySelector('[data-action="use-skill"]'); if(b){b.click(); return true;} return false;})()`,
       `(()=>{const b=document.querySelector('[data-action="judge-lang"][data-value="2"]'); if(b){b.click(); return true;} return false;})()`,
       `(()=>{const b=document.querySelector('[data-action="skip-room"]'); if(b){b.click(); return true;} return false;})()`,
@@ -180,4 +183,4 @@ try {
 } finally {
   if (edge) edge.kill();
 }
-process.exitCode = failures ? 1 : 0;
+process.exit(failures ? 1 : 0);
