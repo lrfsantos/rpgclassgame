@@ -56,3 +56,4 @@
 - M6: episodes.json 'The Bell of Bellingham' v3 - episode goal; items Elder's Map / Toll-keeper's Rope / Owl's Feather granted via grants{flag,label}; validator checks goal + grants; Stage shows a 'Found:' strip; engine grant determinism tested in view.mjs (UI random-roll assertion relaxed).
 - v2.2.x: Stage page is fully audio-silent (setSilent in audio.js, wired in main.js) - SFX created an AudioContext on stage.html and dice sounds played on both windows; tests/audio-silent.mjs counts AudioContext constructions. Root cause of the transient test failures: the dev server on :8000 had died (all page loads failed).
 - Audit: startMusic also guarded by silent (last sound path closed on Stage); audio-silent.mjs now calls startMusic directly and asserts 0 AudioContexts.
+- Audio evidence maxed: audio-silent.mjs also asserts GM AudioContext state==running after gesture (autoplay-policy flag is test-only); suspended in headless was autoplay policy, not a game bug.
