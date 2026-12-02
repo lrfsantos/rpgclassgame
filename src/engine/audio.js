@@ -3,6 +3,7 @@
 let ctx = null;
 let master = null;
 let muted = false;
+let silent = false; // two-window Stage: no AudioContext at all, never plays
 let musicTimer = null;
 let currentStep = 0;
 
@@ -35,7 +36,7 @@ function tone(freq, dur, type = "square", gain = 0.2, delay = 0, slide = 0) {
 }
 
 export function playSfx(name) {
-  if (muted) return;
+  if (muted || silent) return;
   const c = ensureCtx();
   if (!c) return;
   switch (name) {
@@ -81,6 +82,13 @@ export function setMuted(m) {
 }
 
 export function isMuted() { return muted; }
+
+// Two-window Stage page: no SFX and no music (the GM window owns all sound;
+// without this a dice roll plays once per window and the sounds overlap).
+export function setSilent(s) {
+  silent = !!s;
+  if (silent) stopMusic();
+}
 
 // Resume audio context on first user gesture (browsers require it).
 let inited = false;
