@@ -46,9 +46,9 @@ try {
 
   // stage.html: even a direct SFX call must not build an AudioContext
   const st = await openPage("/stage.html");
-  await ev(st, `(async()=>{const a=await import("${BASE}/src/engine/audio.js"); a.playSfx("crit"); a.playSfx("victory"); return true;})()`);
+  await ev(st, `(async()=>{const a=await import("${BASE}/src/engine/audio.js"); a.playSfx("crit"); a.playSfx("victory"); a.startMusic(); await new Promise(r=>setTimeout(r,400)); a.stopMusic(); return true;})()`);
   const stCount = await ev(st, `window.__acCount`);
-  assert(stCount === 0, `stage.html creates no AudioContext even on playSfx (got ${stCount})`);
+  assert(stCount === 0, `stage.html creates no AudioContext even on playSfx/startMusic (got ${stCount})`);
 
   // index.html: first gesture must init audio (context created on first tone)
   const ix = await openPage("/index.html");

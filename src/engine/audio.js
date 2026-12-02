@@ -56,7 +56,7 @@ const CHIP_STEPS = [0, 4, 7, 12, 7, 4, 0, 4, 0, 4, 7, 12, 12, 7, 4, 0];
 const CHIP_BASS = [110, 110, 98, 98, 110, 110, 82, 82, 98, 98, 110, 110, 82, 82, 73, 73];
 
 export function startMusic() {
-  if (muted || musicTimer) return;
+  if (muted || silent || musicTimer) return;
   const c = ensureCtx();
   if (!c) return;
   let i = 0;
