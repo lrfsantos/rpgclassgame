@@ -346,6 +346,28 @@ function renderMore(s) {
     narr.appendChild(el("input", { id: "gm-narrate", placeholder: "Narrate to Stage..." }));
     narr.appendChild(el("button", { "data-action": "narrate" }, "Send"));
     inner.appendChild(narr);
+
+    // Story Memory: flags + recent log so the GM can track narrative state
+    {
+      const flags = exp.flags || {};
+      const flagKeys = Object.keys(flags).filter((k) => flags[k]);
+      const recent = (exp.log || []).slice(-6);
+      if (flagKeys.length > 0 || recent.length > 0) {
+        inner.appendChild(el("div", { class: "more-label" }, "Story Memory"));
+        if (flagKeys.length > 0) {
+          const fr = el("div", { class: "row" });
+          fr.appendChild(el("span", { class: "label" }, "Flags:"));
+          for (const f of flagKeys) fr.appendChild(el("span", { class: "flag-tag" }, "✓ " + f));
+          inner.appendChild(fr);
+        }
+        if (recent.length > 0) {
+          for (const e of recent) {
+            inner.appendChild(el("div", { class: "mem-entry mem-" + (e.kind || "system") }, e.text));
+          }
+        }
+      }
+    }
+
     const adj = el("div", { class: "party-adjust" });
     adj.appendChild(el("div", { class: "label" }, "Adjust party"));
     for (const p of s.players) {

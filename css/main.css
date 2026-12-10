@@ -451,6 +451,12 @@ body, button, input, select, textarea, .window, .muted, .log-entry { font-family
 .gm .more-inner { margin-top: 8px; border-top: 2px solid var(--panel-line); padding-top: 8px; }
 .gm .tools:not([open]) > .more-inner { display: none; }
 .gm .more-label { font-weight: 700; color: var(--gold); margin: 8px 0 2px; }
+.gm .flag-tag { background: var(--panel-line); color: var(--moss); font-size: 13px; padding: 2px 7px; margin: 2px 3px 2px 0; border-radius: 4px; display: inline-block; }
+.gm .mem-entry { font-size: 13px; color: var(--bone-dim); padding: 1px 0; border-left: 2px solid var(--panel-line); padding-left: 6px; margin: 1px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gm .mem-challenge { border-color: var(--ember); color: var(--ember); }
+.gm .mem-combat { border-color: var(--brick); color: var(--brick); }
+.gm .mem-language { border-color: var(--teal); color: var(--teal); }
+.gm .mem-narrate { border-color: var(--gold); color: var(--gold); font-style: italic; }
 .gm .read-aloud { border: 2px solid var(--panel-line); background: var(--panel); padding: 8px 10px; margin: 8px 0; }
 .gm .read-aloud-text { font-size: 28px; line-height: 1.3; color: var(--bone); }
 .gm .read-tip { margin-top: 6px; font-size: 18px; color: var(--bone-dim); }
