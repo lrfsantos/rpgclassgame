@@ -368,6 +368,26 @@ function renderMore(s) {
       }
     }
 
+    // GM Notes: private teacher notepad — never shown on Stage
+    {
+      const nt = el("div", { class: "gm-notes-wrap" });
+      nt.appendChild(el("span", { class: "label" }, "GM Notes:"));
+      const ta = el("textarea", {
+        id: "gm-notes",
+        class: "gm-notes",
+        placeholder: "Track student responses, performance, notable moments...",
+        rows: 3,
+      });
+      ta.value = s.notes || "";
+      ta.addEventListener("input", () => {
+        s.notes = ta.value;
+        state.save();
+        broadcast(s);
+      });
+      nt.appendChild(ta);
+      inner.appendChild(nt);
+    }
+
     const adj = el("div", { class: "party-adjust" });
     adj.appendChild(el("div", { class: "label" }, "Adjust party"));
     for (const p of s.players) {
