@@ -260,7 +260,30 @@ export function getView(state) {
     phase,
     sceneIndex,
     sceneCount,
-    monster: exp && exp.monster ? { name: exp.monster.name, hp: exp.monster.hp, maxHp: exp.monster.maxHp } : null,
+    monster: exp && exp.monster ? { id: exp.monster.id || null, name: exp.monster.name, hp: exp.monster.hp, maxHp: exp.monster.maxHp, boss: !!exp.monster.boss } : null,
+    // Player-screen map: where the party has been and where it is now.
+    // Future rooms stay "?" with no name/kind — the Stage never spoils them.
+    map: exp && exp.rooms ? exp.rooms.map((r, i) => ({
+      n: i + 1,
+      state: i < sceneIndex ? "done" : i === sceneIndex ? "current" : "next",
+      label: i <= sceneIndex ? (r.name || "") : "?",
+      kind: i <= sceneIndex ? (r.kind || "") : null,
+      boss: i <= sceneIndex ? !!r.boss : false,
+    })) : [],
+    // The options the class is choosing between right now, for the Stage:
+    // story approach cards, or the active hero's combat skills.
+    options: step !== "choose" ? [] : isStory
+      ? cards.map((c) => ({ key: c.key, label: c.label, detail: c.stat }))
+      : (() => {
+          const a = actor; if (!a) return [];
+          const cls = getContent().classes.find((c) => c.id === a.classId);
+          const opts = [{ key: "1", label: "Basic attack", detail: "free" }];
+          (cls ? cls.skillIds : []).forEach((sid, i) => {
+            const sk = getContent().skills.find((x) => x.id === sid);
+            opts.push({ key: String(i + 2), label: sk ? sk.name : "skill", detail: `${sk ? sk.cost : 0} Focus` });
+          });
+          return opts;
+        })(),
     talkDown: exp && exp.mode === "episode" && ev.talkDown ? { label: ev.talkDown.label, stat: ev.talkDown.stat, difficulty: ev.talkDown.difficulty } : null,
     pending: exp && exp.pending ? { playerId: exp.pending.playerId, stat: exp.pending.stat, difficulty: exp.pending.difficulty, kind: exp.pending.kind } : null,
   };

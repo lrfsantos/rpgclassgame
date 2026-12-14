@@ -280,6 +280,7 @@ function primaryLabel(s) {
 
 function renderTop(s) {
   const wrap = el("div", { class: "gm-top" });
+  wrap.appendChild(el("div", { class: "gm-role" }, "GM Console — teacher + computer run the game. Players watch the Stage: story, options, sprites and map."));
   wrap.appendChild(el("div", { class: "gm-hint" }, nextHint(s)));
   const bar = stepBar(s);
   if (bar) wrap.appendChild(bar);

@@ -49,8 +49,13 @@ subpath. It is *not* cached offline (no service worker yet).
    run by the game; the teacher judges spoken English and improvises.
 
 Two-window mode: open `gm.html` (teacher laptop) and `stage.html` (projector)
-in the same browser. The GM console is the source of truth; the Stage follows
-via BroadcastChannel. All state is saved to `localStorage` (Continue / New Game).
+in the same browser. The division is deliberate: **teacher + computer are the
+Game Master** (GM console: setup, judging spoken English, dice, overrides),
+and **the Stage is the players' screen** — story text, the question, the
+options for how the story goes on, character/enemy sprites and the map
+(future rooms stay "?", no spoilers). The GM console is the source of truth;
+the Stage follows via BroadcastChannel. All state is saved to `localStorage`
+(Continue / New Game).
 
 ## What is content vs. code
 

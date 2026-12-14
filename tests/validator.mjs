@@ -2,9 +2,9 @@
 // and bad enums each fail with a message naming the file/problem.
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 
-const ROOT = "C:/Users/luiza/Documents/protogame";
+const ROOT = new URL("..", import.meta.url).pathname.replace(/\/$/,"");
 const REAL = `${ROOT}/content`;
-const FIX = "C:/Users/luiza/AppData/Local/Temp/opencode/content-fixtures";
+const FIX = "/tmp/rpg-content-fixtures";
 mkdirSync(FIX, { recursive: true });
 for (const f of ["classes.json", "skills.json", "monsters.json", "rooms.json", "vocabulary.json", "prompts.json"]) rmSync(`${FIX}/${f}`, { force: true });
 

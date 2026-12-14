@@ -1,17 +1,17 @@
 // View test: drives a full episode through the engine and asserts the pure
 // view (getView / getStageView / currentStep) is correct at every step of every
 // scene, and that the Stage view never leaks teacher hints (target/example).
-import { loadContent, getContent } from "file:///C:/Users/luiza/Documents/protogame/src/engine/content.js";
-import * as stateMod from "file:///C:/Users/luiza/Documents/protogame/src/engine/state.js";
-import * as actions from "file:///C:/Users/luiza/Documents/protogame/src/engine/actions.js";
-import { getView, getStageView, currentStep } from "file:///C:/Users/luiza/Documents/protogame/src/engine/view.js";
+import { loadContent, getContent } from "../src/engine/content.js";
+import * as stateMod from "../src/engine/state.js";
+import * as actions from "../src/engine/actions.js";
+import { getView, getStageView, currentStep } from "../src/engine/view.js";
 import { readFileSync } from "node:fs";
 
 const store = {};
 globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
 globalThis.fetch = async (url) => {
   const fs = await import("node:fs");
-  const path = "C:/Users/luiza/Documents/protogame/" + url;
+  const path = new URL("../"+url, import.meta.url).pathname;
   if (!fs.existsSync(path)) return { ok: false, status: 404, json: async () => ({}) };
   return { ok: true, status: 200, json: async () => JSON.parse(fs.readFileSync(path, "utf8")) };
 };
@@ -164,7 +164,7 @@ assert(s.party.score === sparkBefore + 1, "rollStory(1) applied Spark +1 (got " 
 
 // M6: each named item is granted by its scene's choice on a successful roll.
 // Drive to the target scene, pick the grant choice, roll 20 (guaranteed crit).
-const EPISODE = JSON.parse(readFileSync("C:/Users/luiza/Documents/protogame/content/episodes.json", "utf8"));
+const EPISODE = JSON.parse(readFileSync(new URL("../content/episodes.json", import.meta.url), "utf8"));
 const M6_ITEMS = [
   { sceneId: "the-quiet-village", item: "Elder's Map" },
   { sceneId: "the-toll-bridge", item: "Toll-keeper's Rope" },

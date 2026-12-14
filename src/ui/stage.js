@@ -111,10 +111,47 @@ function renderTitle(s) {
   const menu = el("div", { class: "title-menu" });
   const hasSave = s.players.length > 0 || !!s.expedition;
   menu.appendChild(el("div", { class: (hasSave ? "title-state" : "title-state empty") }, hasSave ? "A saved game is waiting on the teacher console." : "No players yet."));
+  // Players screen: the party (or the class choices) is always visible here.
+  const lobby = el("div", { class: "title-party" });
+  if (s.players && s.players.length) {
+    lobby.appendChild(el("div", { class: "title-party-label" }, "Your party"));
+    const row = el("div", { class: "title-party-row" });
+    for (const pl of s.players) {
+      const slot = el("div", { class: "story-hero" });
+      mountSprite(slot, pl.classId || "warrior", "idle-1", intSpriteScale(3));
+      slot.appendChild(el("div", { class: "pname-tag" }, pl.name));
+      slot.appendChild(el("div", { class: "title-class-name" }, className(pl.classId)));
+      row.appendChild(slot);
+    }
+    lobby.appendChild(row);
+  } else {
+    lobby.appendChild(el("div", { class: "title-party-label" }, "Choose your hero"));
+    const row = el("div", { class: "title-party-row" });
+    for (const c of getContent().classes) {
+      const slot = el("div", { class: "story-hero" });
+      mountSprite(slot, c.id, "idle-1", intSpriteScale(3));
+      slot.appendChild(el("div", { class: "pname-tag" }, c.name));
+      row.appendChild(slot);
+    }
+    lobby.appendChild(row);
+  }
+  menu.appendChild(lobby);
   wrap.appendChild(content);
   wrap.appendChild(menu);
   wrap.appendChild(el("div", { class: "title-hint" }, "Teacher: press G to open the GM console"));
   return wrap;
+}
+
+function renderMap(v) {
+  const map = el("div", { class: "stage-map story-map" });
+  map.appendChild(el("div", { class: "map-title" }, "Map"));
+  const nodes = el("div", { class: "map-nodes" });
+  (v.map || []).forEach((m) => {
+    const cls = "map-node " + m.state + (m.boss ? " boss" : "");
+    nodes.appendChild(el("span", { class: cls, title: m.state === "next" ? "Not yet" : m.label }, m.state === "next" ? "?" : String(m.n)));
+  });
+  map.appendChild(nodes);
+  return map;
 }
 
 // ---------- Play ----------
@@ -143,6 +180,7 @@ function renderStory(v, s) {
     top.appendChild(strip);
   }
   wrap.appendChild(top);
+  wrap.appendChild(renderMap(v));
 
   const scene = el("div", { class: "story-scene" });
   // party row: EVERY hero, active hero enlarged (F3). Never one sprite only.
@@ -154,13 +192,24 @@ function renderStory(v, s) {
     party.appendChild(slot);
   }
   scene.appendChild(party);
+  if (v.monster) {
+    const en = el("div", { class: "story-enemy" });
+    mountSprite(en, v.monster.id || "grumble-slime", v.monster.hp === 0 ? "down" : "idle-1", intSpriteScale(v.monster.boss ? 2 : 4));
+    en.appendChild(el("div", { class: "pname-tag" }, v.monster.name));
+    en.appendChild(bar(v.monster.hp, v.monster.maxHp, "hp"));
+    scene.appendChild(en);
+  }
   if (v.actor) {
     const banner = el("div", { class: "turn-banner" }, `${v.actor.name}'s turn`);
     scene.insertBefore(banner, party);
   }
 
   // approach cards (CHOOSE step: display-only)
+  if ((v.step === "listen" || v.step === "choose") && v.ask) {
+    scene.appendChild(el("div", { class: "story-ask" }, v.ask));
+  }
   if (v.step === "choose" && v.cards.length) {
+    scene.appendChild(el("div", { class: "options-heading" }, "How does the story go on? Choose one:")); 
     const cards = el("div", { class: "approach-cards" });
     v.cards.forEach((c) => {
       const card = el("div", { class: "approach-card" }, [
@@ -231,9 +280,9 @@ function renderCombat(v, s) {
   const map = el("div", { class: "stage-map" });
   map.appendChild(el("div", { class: "map-title" }, v.title || exp.deckName || exp.deckId));
   const nodes = el("div", { class: "map-nodes" });
-  exp.rooms.forEach((r, i) => {
-    const cls = "map-node" + (i === v.sceneIndex ? " current" : "") + (r.kind === "combat" && r.boss ? " boss" : "");
-    nodes.appendChild(el("span", { class: cls, title: r.kind }, String(i + 1)));
+  (v.map || []).forEach((m) => {
+    const cls = "map-node " + m.state + (m.boss ? " boss" : "");
+    nodes.appendChild(el("span", { class: cls, title: m.state === "next" ? "Not yet" : m.label }, m.state === "next" ? "?" : String(m.n)));
   });
   map.appendChild(nodes);
   field.appendChild(map);
@@ -269,7 +318,7 @@ function renderCombat(v, s) {
     menu.appendChild(el("span", { class: "cmd-label" }, "Say it:"));
     menu.appendChild(el("span", { class: "prompt" }, v.ask));
   } else if (v.step === "choose" && v.actor && v.roomStatus !== "story") {
-    menu.appendChild(el("span", { class: "cmd-label" }, `${v.actor.name} (${className(v.actor.classId)}) — your turn:`));
+    menu.appendChild(el("span", { class: "cmd-label" }, `${v.actor.name} (${className(v.actor.classId)}) — your turn. Choose one:`));
     // NOTE: D2 (skills as clickable buttons) is fixed in M4; here non-interactive labels only.
     const cls = getContent().classes.find((c) => c.id === v.actor.classId);
     const labels = el("div", { class: "cmd-labels" });
@@ -295,7 +344,7 @@ function renderCombat(v, s) {
     else if (rr.nextRoom) res.appendChild(el("div", { class: "room-result-next" }, `Next: ${rr.nextRoom}`));
     menu.appendChild(res);
   } else if (v.read) {
-    menu.appendChild(el("span", { class: "muted" }, v.read));
+    menu.appendChild(el("span", { class: "stage-read" }, v.read));
   }
 
   if (v.roll) {

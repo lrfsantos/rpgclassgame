@@ -455,3 +455,19 @@ body, button, input, select, textarea, .window, .muted, .log-entry { font-family
 .gm .read-aloud-text { font-size: 28px; line-height: 1.3; color: var(--bone); }
 .gm .read-tip { margin-top: 6px; font-size: 18px; color: var(--bone-dim); }
 .gm .read-aloud:empty { display: none; }
+
+/* Player screen vs GM console division (v2.3) */
+.gm-role { font-size: 18px; color: var(--gold); margin-bottom: 6px; }
+.story-map { display: flex; align-items: center; gap: calc(14px * var(--ss)); padding: calc(6px * var(--ss)) calc(20px * var(--ss)); }
+.story-map .map-title { font-size: calc(26px * var(--ss)); }
+.map-node.done { opacity: .55; }
+.map-node.next { opacity: .45; }
+.story-ask { font-family: var(--font-body); font-weight: 700; color: var(--gold); font-size: calc(38px * var(--ss)); text-align: center; }
+.options-heading { font-family: var(--font-body); font-weight: 700; color: var(--bone); font-size: calc(34px * var(--ss)); text-align: center; }
+.story-enemy { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.story-enemy .pname-tag { font-family: var(--font-body); font-weight: 700; color: var(--bone); font-size: calc(28px * var(--ss)); background: #0008; padding: 2px 8px; }
+.title-party { display: flex; flex-direction: column; align-items: center; gap: calc(10px * var(--ss)); }
+.title-party-label { font-family: var(--font-body); font-weight: 700; color: var(--gold); font-size: calc(32px * var(--ss)); }
+.title-party-row { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(18px * var(--ss)); }
+.title-class-name { font-family: var(--font-body); color: var(--bone-dim); font-size: calc(24px * var(--ss)); }
+.stage-read { font-family: var(--font-body); color: var(--bone); font-size: calc(34px * var(--ss)); }

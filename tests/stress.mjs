@@ -1,14 +1,14 @@
 // Permanent stress test: many random full runs under node with stubbed browser globals.
-import { loadContent, getContent } from "file:///C:/Users/luiza/Documents/protogame/src/engine/content.js";
-import * as stateMod from "file:///C:/Users/luiza/Documents/protogame/src/engine/state.js";
-import * as actions from "file:///C:/Users/luiza/Documents/protogame/src/engine/actions.js";
-import { getView } from "file:///C:/Users/luiza/Documents/protogame/src/engine/view.js";
+import { loadContent, getContent } from "../src/engine/content.js";
+import * as stateMod from "../src/engine/state.js";
+import * as actions from "../src/engine/actions.js";
+import { getView } from "../src/engine/view.js";
 
 const store = {};
 globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
 globalThis.fetch = async (url) => {
   const fs = await import("node:fs");
-  const path = "C:/Users/luiza/Documents/protogame/" + url;
+  const path = new URL("../"+url, import.meta.url).pathname;
   if (!fs.existsSync(path)) return { ok: false, status: 404, json: async () => ({}) };
   return { ok: true, status: 200, json: async () => JSON.parse(fs.readFileSync(path, "utf8")) };
 };

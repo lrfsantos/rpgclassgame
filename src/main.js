@@ -9,7 +9,7 @@ import { mountGm } from "./ui/gm.js";
 import { openGmChannel, openStageChannel } from "./sync/broadcast.js";
 import * as audio from "./engine/audio.js";
 
-export const VERSION = "v2.2.0";
+export const VERSION = "v2.3.0";
 const page = window.location.pathname.split("/").pop() || "index.html";
 
 async function boot() {
