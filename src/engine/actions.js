@@ -1,5 +1,5 @@
 // All mutating game actions. Only the GM console calls these.
-import { mutate, getState, undo, newGameState } from "./state.js";
+import { mutate, getState, undo, newGameState, clearWorld, emptyWorld } from "./state.js";
 import { getContent } from "./content.js";
 import { generateExpedition } from "./expedition.js";
 import { buildEpisodeExpedition } from "./episode.js";
@@ -43,6 +43,31 @@ function playerById(s, id) {
 
 function currentRoom(s) {
   return s.expedition.rooms[s.expedition.current];
+}
+
+// ---------- NPC world memory (persistent across sessions) ----------
+export function npcMemory(s, npcId) {
+  if (!s.world) s.world = emptyWorld();
+  if (!s.world.npcs[npcId]) s.world.npcs[npcId] = { disposition: 0, met: 0, notes: [] };
+  return s.world.npcs[npcId];
+}
+export function dispositionLabel(d) {
+  if (d >= 5) return "friend";
+  if (d >= 2) return "warm";
+  if (d >= 0) return "neutral";
+  if (d >= -3) return "cold";
+  return "hostile";
+}
+function remember(s, npc, note, delta) {
+  if (!npc) return;
+  const mem = npcMemory(s, npc.id);
+  mem.disposition = Math.max(-10, Math.min(10, mem.disposition + (delta || 0)));
+  if (note) {
+    mem.notes = mem.notes.filter((n) => n !== note);
+    mem.notes.push(note);
+    if (mem.notes.length > 6) mem.notes = mem.notes.slice(-6);
+  }
+  log(s, `${npc.name} will remember this. (${dispositionLabel(mem.disposition)}, ${mem.disposition >= 0 ? "+" : ""}${mem.disposition})`, "system");
 }
 
 function log(s, text, kind = "system") {
@@ -282,6 +307,17 @@ export function storyContinue() {
         startActor(s);
       }
       log(s, "The talk fails — the monster attacks!", "combat");
+    } else if (exp.pendingCombat && exp.step === "result") {
+      // Violent dialogue route: the talk is over, combat starts in this room.
+      exp.pendingCombat = false;
+      exp.roomStatus = "combat";
+      exp.step = null;
+      spawnMonster(s);
+      exp.round = 1;
+      exp.spotlightIndex = 0;
+      buildSpotlight(s);
+      startActor(s);
+      log(s, "Words failed. The fight begins!", "combat");
     } else if (exp.step === "result" || ["cleared", "defeat"].includes(exp.roomStatus)) {
       advanceAfterRoom(s, "cleared");
     }
@@ -332,6 +368,27 @@ function doStoryRoll(s, forceD20) {
   } else {
     s.party.score += 1;
     log(s, `Spark +1 — a stumble, but the story continues.`, "challenge");
+  }
+  const npc = room.event.npc || null;
+  if (npc && choice && choice.kind) {
+    // Dialogue consequence: disposition + a memory note that persists
+    // across sessions, plus the violent route arming combat in this room.
+    const delta = r.success ? (choice.dispositionGood || 0) : (choice.dispositionBad || 0);
+    remember(s, npc, r.success ? choice.memoryGood : choice.memoryBad, delta);
+    if (choice.kind === "violent" && choice.combatMonsterId) {
+      exp.pendingCombat = true;
+      exp.roomStatus = "story";
+      exp.step = "result";
+      exp.activePlayerId = null;
+      exp.actionPhase = "idle";
+      return;
+    }
+    // Peaceful route resolves the encounter with no combat at all.
+    exp.roomStatus = "cleared";
+    exp.activePlayerId = null;
+    exp.actionPhase = "idle";
+    exp.challengeIndex += 1;
+    return;
   }
   if (td) {
     // Talk it down: success clears the room (scene won); failure resumes combat.
@@ -454,6 +511,13 @@ export function gradeStory(bonus) {
     const exp = s.expedition;
     if (!exp || exp.roomStatus !== "story" || exp.step !== "sayit") return s;
     exp.langBonus = bonus;
+    // Teacher judgement moves the relationship itself: Great English warms
+    // the NPC (+1), Weak English cools them (-1), Good holds steady.
+    const room = currentRoom(s);
+    if (room && room.event && room.event.npc) {
+      const delta = bonus >= 4 ? 1 : bonus <= 0 ? -1 : 0;
+      if (delta !== 0) remember(s, room.event.npc, null, delta);
+    }
     exp.langPrompt = null;
     exp.lastRoll = null;
     exp.outcome = null;
@@ -532,13 +596,25 @@ function enterCurrentRoom(s) {
     }
   }
 
-  if (ev.type === "story") {
+  if (ev.type === "story" || ev.type === "dialogue") {
     s.expedition.roomStatus = "story";
     s.expedition.step = "listen";
     s.expedition.storyChoices = ev.choices;
     s.expedition.storyChoiceId = null;
     s.expedition.storyActor = null;
     s.expedition.lastRoll = null;
+    s.expedition.pendingCombat = false;
+    if (ev.type === "dialogue" && ev.npc) {
+      const mem = npcMemory(s, ev.npc.id);
+      const returning = mem.met > 0;
+      mem.met += 1;
+      if (s.world) s.world.sessions = (s.world.sessions || 0);
+      // The NPC greets a returning class from memory, not from a script reset.
+      const greet = returning ? ev.npc.memoryGreeting : ev.npc.greeting;
+      const lastNote = returning && mem.notes.length ? ` Last time: ${mem.notes[mem.notes.length - 1]}` : "";
+      room.flavour = `${room.flavour} ${ev.npc.name}: "${greet}"${lastNote}`;
+      log(s, `${ev.npc.name} (${ev.npc.role}) — ${dispositionLabel(mem.disposition)} (${mem.disposition >= 0 ? "+" : ""}${mem.disposition}), met ${mem.met} time(s).`, "system");
+    }
     log(s, room.flavour, "system");
     return;
   }
@@ -1103,6 +1179,17 @@ export function backToLobby() {
     s.phase = "lobby";
     s.expedition = null;
     for (const p of s.players) { p.hp = p.maxHp; p.focus = p.maxFocus; }
+    return s;
+  });
+}
+
+// Teacher tool: wipe NPC/world memory (new class, fresh start). Separate
+// from deleteSave on purpose: deleting a save must not erase relationships.
+export function resetWorldMemory() {
+  clearWorld();
+  if (!getState()) return null;
+  return mutate((s) => {
+    s.world = emptyWorld();
     return s;
   });
 }

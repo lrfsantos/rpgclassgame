@@ -80,14 +80,18 @@ function buildCards(state, room, showHint) {
     const j = Math.floor(rnd() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
-  const picked = pool.slice(0, 3);
-  const letters = ["A", "B", "C"];
+  // Dialogue (and episode story) choices are authored consequences: show
+  // them ALL, in authored order. Shuffling could hide the peaceful route.
+  const authored = room.event && (room.event.type === "dialogue" || exp.mode === "episode");
+  const picked = authored ? all.slice(0, 4) : pool.slice(0, 3);
+  const letters = ["A", "B", "C", "D"];
   const actor = exp.storyActor ? playerById(state, exp.storyActor) : (exp.activePlayerId ? playerById(state, exp.activePlayerId) : null);
   return picked.map((c, i) => ({
     key: letters[i],
     id: c.id,
     label: c.label || c.text,
     kind: c.kind || "think",
+    route: c.kind === "peaceful" ? "peaceful" : c.kind === "violent" ? "violent" : null,
     stat: c.stat || "wits",
     stars: c.difficulty,
     starter: c.starter || "",
@@ -285,6 +289,19 @@ export function getView(state) {
           return opts;
         })(),
     talkDown: exp && exp.mode === "episode" && ev.talkDown ? { label: ev.talkDown.label, stat: ev.talkDown.stat, difficulty: ev.talkDown.difficulty } : null,
+    npc: ev.npc ? (() => {
+      const mem = (state.world && state.world.npcs && state.world.npcs[ev.npc.id]) || { disposition: 0, met: 0, notes: [] };
+      const d = mem.disposition || 0;
+      return {
+        id: ev.npc.id, name: ev.npc.name, role: ev.npc.role, sprite: ev.npc.sprite,
+        personality: ev.npc.personality, goal: ev.npc.goal,
+        disposition: d,
+        dispositionLabel: d >= 5 ? "friend" : d >= 2 ? "warm" : d >= 0 ? "neutral" : d >= -3 ? "cold" : "hostile",
+        met: mem.met || 0,
+        memory: (mem.notes || []).slice(),
+        line: ev.ask || "",
+      };
+    })() : null,
     pending: exp && exp.pending ? { playerId: exp.pending.playerId, stat: exp.pending.stat, difficulty: exp.pending.difficulty, kind: exp.pending.kind } : null,
   };
 }
@@ -297,6 +314,7 @@ export function getStageView(state) {
   return {
     ...v,
     hints: {},
-    cards: v.cards.map((c) => ({ key: c.key, id: c.id, label: c.label, kind: c.kind, stat: c.stat, stars: c.stars, starter: startersOn ? c.starter : "", bonusForActor: c.bonusForActor })),
+    cards: v.cards.map((c) => ({ key: c.key, id: c.id, label: c.label, kind: c.kind, route: c.route, stat: c.stat, stars: c.stars, starter: startersOn ? c.starter : "", bonusForActor: c.bonusForActor })),
+    npc: v.npc ? { id: v.npc.id, name: v.npc.name, role: v.npc.role, sprite: v.npc.sprite, disposition: v.npc.disposition, dispositionLabel: v.npc.dispositionLabel, met: v.npc.met, line: v.npc.line } : null,
   };
 }

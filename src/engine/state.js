@@ -3,6 +3,9 @@
 // the result; the stage replaces its local copy from the broadcast.
 
 const SAVE_KEY = "classroom-rpg-save-v1";
+// NPC/world memory lives in its OWN key: it survives New Game, back-to-lobby
+// and delete-save, so the same NPC remembers the class next session.
+const WORLD_KEY = "classroom-rpg-world-v1";
 const SCHEMA = 2;
 const HISTORY_LIMIT = 60;
 
@@ -74,9 +77,31 @@ export function undo() {
 export function save() {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(publishable()));
+    if (state && state.world) localStorage.setItem(WORLD_KEY, JSON.stringify(state.world));
   } catch (e) {
     console.warn("save failed", e);
   }
+}
+
+export function emptyWorld() {
+  return { npcs: {}, sessions: 0 };
+}
+
+export function loadWorld() {
+  try {
+    const raw = localStorage.getItem(WORLD_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (p && typeof p === "object" && p.npcs && typeof p.npcs === "object" && !Array.isArray(p.npcs)) {
+        return { npcs: p.npcs, sessions: Number.isFinite(p.sessions) ? p.sessions : 0 };
+      }
+    }
+  } catch (e) { /* corrupt world memory must never break boot */ }
+  return emptyWorld();
+}
+
+export function clearWorld() {
+  try { localStorage.removeItem(WORLD_KEY); } catch (e) { /* ignore */ }
 }
 
 // State without history: safe to broadcast and persist. Carries the page's
@@ -157,13 +182,14 @@ export function newGameState() {
     expedition: null,
     party: { score: 0, gold: 0 },
     settings: { languageCheck: "full", spotlight: 4, npcCompanion: false, startersOnStage: true, tutorialTips: true },
+    world: loadWorld(),
     history: [],
   };
 }
 
 export function init() {
   const saved = load();
-  state = saved ? Object.assign(newGameState(), saved, { history: [] }) : newGameState();
+  state = saved ? Object.assign(newGameState(), saved, { history: [], world: loadWorld() }) : newGameState();
   if (state.rev > monotonicRev) monotonicRev = state.rev;
   emit();
   return state;

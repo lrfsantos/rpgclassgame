@@ -27,18 +27,25 @@ export function buildEpisodeExpedition(episode) {
         },
       };
     }
+    const npc = sc.kind === "dialogue" ? (getContent().npcs || []).find((n) => n.id === sc.npcId) : null;
+    const violent = (sc.choices || []).find((c) => c.combatMonsterId);
+    const combatTemplate = violent ? byId.get(violent.combatMonsterId) : null;
     return {
       id: sc.id,
-      kind: "story",
+      kind: sc.kind === "dialogue" ? "dialogue" : "story",
       name: sc.flavour,
       flavour: sc.flavour,
       level: 1,
       bridge: sc.bridge || "",
       event: {
-        type: "story",
+        type: sc.kind === "dialogue" ? "dialogue" : "story",
         choices: sc.choices || [],
         conditional: sc.conditional || null,
-        scene: { flavour: sc.flavour },
+        ask: sc.ask || "",
+        npc: npc ? { id: npc.id, name: npc.name, role: npc.role, sprite: npc.sprite, personality: npc.personality, goal: npc.goal, greeting: npc.greeting, memoryGreeting: npc.memoryGreeting } : null,
+        monsterTemplate: combatTemplate || null,
+        monsterName: violent ? (violent.combatName || (combatTemplate && combatTemplate.name)) : null,
+        scene: { flavour: sc.flavour, onGood: sc.onGood || null, onBad: sc.onBad || null },
       },
     };
   });

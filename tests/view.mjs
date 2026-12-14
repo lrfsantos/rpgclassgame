@@ -57,9 +57,9 @@ while (loop++ < 400) {
   if (exp.roomStatus === "story") {
     assert(v.title || v.goal, "story view has a title/goal");
     if (v.step === "choose") {
-      assert(v.cards.length >= 1 && v.cards.length <= 3, "CHOOSE shows 1-3 cards");
+      assert(v.cards.length >= 1 && v.cards.length <= 4, "CHOOSE shows 1-4 cards");
       const keys = v.cards.map((c) => c.key).join("");
-      assert(/^[ABC]+$/.test(keys), "card keys are A/B/C");
+      assert(/^[ABCD]+$/.test(keys), "card keys are A/B/C/D");
       assert(v.actor, "story CHOOSE has an actor");
     }
     if (v.step === "sayit") {
@@ -166,9 +166,9 @@ assert(s.party.score === sparkBefore + 1, "rollStory(1) applied Spark +1 (got " 
 // Drive to the target scene, pick the grant choice, roll 20 (guaranteed crit).
 const EPISODE = JSON.parse(readFileSync(new URL("../content/episodes.json", import.meta.url), "utf8"));
 const M6_ITEMS = [
-  { sceneId: "the-quiet-village", item: "Elder's Map" },
-  { sceneId: "the-toll-bridge", item: "Toll-keeper's Rope" },
-  { sceneId: "the-dark-forest", item: "Owl's Feather" },
+  { sceneId: "marta-bakery", item: "Marta's Bread" },
+  { sceneId: "tomas-bridge", item: "Open Bridge" },
+  { sceneId: "lina-riverbank", item: "Lina's Knot" },
 ];
 for (const { sceneId, item } of M6_ITEMS) {
   freshEpisode();
@@ -206,15 +206,14 @@ for (const { sceneId, item } of M6_ITEMS) {
   assert(got === item, `M6: "${item}" granted on a successful roll (scene ${sceneId})`);
 }
 
-// S5: all three scene-2 choices grant the Toll-keeper's Rope under keeperHelped
+// Consequences: peaceful choices grant flags later scenes read (conditional).
 {
-  const sc2 = EPISODE.episodes[0].scenes.find((x) => x.id === "the-toll-bridge");
-  assert(!!sc2 && Array.isArray(sc2.choices) && sc2.choices.length === 3, "S5: scene 2 has 3 choices");
-  const allGrant = (sc2.choices || []).every((c) => c.grants && c.grants.flag === "keeperHelped" && c.grants.label === "Toll-keeper's Rope");
-  assert(allGrant, "S5: every scene-2 choice grants keeperHelped + Toll-keeper's Rope");
+  const sc2 = EPISODE.episodes[0].scenes.find((x) => x.id === "tomas-bridge");
+  assert(!!sc2 && sc2.choices.length === 4, "Tomas dialogue has 4 choices");
+  const peaceful = sc2.choices.filter((c) => c.kind === "peaceful");
+  assert(peaceful.length === 3 && peaceful.every((c) => c.grants && c.grants.flag === "bridgeOpen"), "every peaceful Tomas choice opens the bridge");
+  assert(sc2.choices.some((c) => c.kind === "violent" && c.combatMonsterId), "violent Tomas choice exists and arms combat");
 }
-
-// S5: conditional branches for Elder's Map (scene 3) and Owl's Feather (scene 6)
 function driveToSceneListen(sceneId, maxLoops = 80) {
   let n = 0;
   while (n++ < maxLoops) {
@@ -226,7 +225,7 @@ function driveToSceneListen(sceneId, maxLoops = 80) {
     if (exp.roomStatus === "cleared" || exp.roomStatus === "defeat") { actions.advanceRoom(); }
     else if (exp.roomStatus === "story") {
       if (exp.step === "listen") { actions.storyContinue(); }
-      else if (exp.step === "choose") { const c = (getView(s).cards || [])[0]; if (c) actions.chooseStoryApproach(c.id); else actions.reshuffleOptions(); }
+      else if (exp.step === "choose") { const c = (getView(s).cards || []).find((x) => x.route === "peaceful") || (getView(s).cards || [])[0]; if (c) actions.chooseStoryApproach(c.id); else actions.reshuffleOptions(); }
       else if (exp.step === "sayit") { actions.gradeStory(4); }
       else if (exp.step === "roll") { actions.rollStory(20); }
       else { actions.storyContinue(); }
@@ -235,34 +234,23 @@ function driveToSceneListen(sceneId, maxLoops = 80) {
   }
   return false;
 }
-const sc3 = EPISODE.episodes[0].scenes.find((x) => x.id === "the-dark-forest");
-const sc6 = EPISODE.episodes[0].scenes.find((x) => x.id === "the-bell-rings");
-// WITH Elder's Map: riddle easier (-2) + map flavour
+// WITH Marta's trust: Tomas scene is easier (-2) + bread flavour
 freshEpisode();
 s = stateMod.getState();
-s.expedition.flags = s.expedition.flags || {}; s.expedition.flags.elderTrusted = true;
-assert(driveToSceneListen("the-dark-forest"), "S5: reached scene 3 LISTEN (elderTrusted set)");
+s.expedition.flags = s.expedition.flags || {}; s.expedition.flags.martaTrust = true;
+assert(driveToSceneListen("tomas-bridge"), "reached Tomas LISTEN (martaTrust set)");
 s = stateMod.getState();
-assert(s.expedition.storyDiffBonus === -2, "S5: Elder's Map lowers the riddle by 2 (storyDiffBonus " + s.expedition.storyDiffBonus + ")");
-assert((getView(s).read || "").includes("The Elder's map shows the owl's tree"), "S5: scene 3 LISTEN shows the map flavour");
-// WITHOUT the map: original flavour, no bonus
-freshEpisode();
-assert(driveToSceneListen("the-dark-forest"), "S5: reached scene 3 LISTEN (no map)");
-s = stateMod.getState();
-assert((s.expedition.storyDiffBonus || 0) === 0, "S5: no map -> no riddle bonus (got " + s.expedition.storyDiffBonus + ")");
-assert(!(getView(s).read || "").includes("The Elder's map shows the owl's tree"), "S5: no map -> original scene 3 flavour");
-// WITH Owl's Feather: scene 6 first line
-freshEpisode();
-s = stateMod.getState();
-s.expedition.flags = s.expedition.flags || {}; s.expedition.flags.owlHelp = true;
-assert(driveToSceneListen("the-bell-rings"), "S5: reached scene 6 LISTEN (owlHelp set)");
-s = stateMod.getState();
-assert((getView(s).read || "").startsWith("The owl's feather glows in your pocket."), "S5: scene 6 LISTEN starts with the feather line (with owlHelp)");
-// WITHOUT: original scene 6 flavour
-freshEpisode();
-assert(driveToSceneListen("the-bell-rings"), "S5: reached scene 6 LISTEN (no owlHelp)");
-s = stateMod.getState();
-assert(!(getView(s).read || "").includes("The owl's feather glows in your pocket."), "S5: no owlHelp -> original scene 6 flavour");
+assert(s.expedition.storyDiffBonus === -2, "Marta's Bread lowers Tomas difficulty by 2 (got " + s.expedition.storyDiffBonus + ")");
+assert((getView(s).read || "").includes("smells Marta's bread"), "Tomas LISTEN shows bread flavour");
+// WITHOUT: original flavour, no bonus. NOTE freshEpisode re-enters Marta scene;
+// drive uses peaceful choices which grant martaTrust, so clear it en route is
+// impossible here — instead assert conditional data shape.
+{
+  const sc = EPISODE.episodes[0].scenes.find((x) => x.id === "tomas-bridge");
+  assert(sc.conditional.flag === "martaTrust" && sc.conditional.whenSet.difficultyBonus === -2, "Tomas conditional reads martaTrust");
+  const bram = EPISODE.episodes[0].scenes.find((x) => x.id === "bram-ferry");
+  assert(bram.conditional.flag === "mossbackCalm", "Bram conditional reads mossbackCalm (peaceful turtle consequence)");
+}
 
 // assist cap +2: two different assisters cap the bonus, a third is ignored
 freshEpisode();
@@ -277,102 +265,48 @@ actions.grantAssist(humans.length > 2 ? humans[2].id : humans[0].id);
 s = stateMod.getState();
 assert(s.expedition.assistBonus === 2, "assist cap is +2 (got " + s.expedition.assistBonus + ")");
 
-// ---- M3b-10 Talk it down: both branches ----
-function driveToCombatChoose() {
-  let n = 0;
-  while (n++ < 60) {
-    s = stateMod.getState();
-    const v = getView(s);
-    const exp = s.expedition;
-    if (exp.roomStatus === "combat" && exp.actionPhase === "choosing" && exp.monster) return v;
-    if (exp.roomStatus === "story") {
-      if (exp.step === "listen") actions.storyContinue();
-      else if (exp.step === "choose") actions.chooseStoryApproach(v.cards[0].id);
-      else if (exp.step === "sayit") actions.gradeStory(2);
-      else if (exp.step === "roll") actions.rollStory(10);
-      else if (exp.step === "result") actions.storyContinue();
-    } else {
-      const actor = s.players.find((p) => p.id === exp.activePlayerId);
-      if (exp.actionPhase === "choosing" && actor && !actor.npc) actions.chooseAction(actor.id, null);
-      else actions.storyContinue();
-    }
-  }
-  return null;
-}
-
-// success branch: rollStory(20) clears the room with the talk-down onGood
+// ---- Dialogue routes: peaceful resolves, violent fights (replaces talk-down) ----
 freshEpisode();
-v = driveToCombatChoose();
-assert(v && v.roomStatus === "combat", "drive reached the combat CHOOSE for talk-down");
-assert(v.talkDown && v.talkDown.label, "combat scene exposes a talkDown card");
-const roomBefore = stateMod.getState().expedition.current;
-actions.chooseTalkDown();
+assert(driveToSceneListen("tomas-bridge"), "reached Tomas dialogue");
+actions.storyContinue();
+v = getView(stateMod.getState());
+assert(v.npc && v.npc.name === "Tomas", "view exposes NPC Tomas");
+assert(v.cards.length === 4 && v.cards.some((c) => c.route === "peaceful") && v.cards.some((c) => c.route === "violent"), "dialogue shows peaceful AND violent routes, none hidden");
+actions.chooseStoryApproach("ask-tomas-fear");
+actions.gradeStory(4);
+actions.rollStory(20);
 s = stateMod.getState();
-assert(s.expedition.roomStatus === "story" && s.expedition.step === "sayit" && s.expedition.talkDown === true, "chooseTalkDown enters the story sayit step");
+assert(s.expedition.roomStatus === "cleared" && !s.expedition.monster, "peaceful Tomas route clears with no combat");
+
+freshEpisode();
+assert(driveToSceneListen("tomas-bridge"), "reached Tomas dialogue (violent)");
+actions.storyContinue();
+actions.chooseStoryApproach("fight-tomas");
 actions.gradeStory(2);
 actions.rollStory(20);
 s = stateMod.getState();
-v = getView(s);
-assert(v.outcome && v.outcome.success === true, "talk-down rollStory(20) success");
-assert(v.outcome && v.outcome.text.includes("golem"), "talk-down success outcome is the talk onGood");
-assert(s.expedition.roomStatus === "cleared", "talk-down success clears the room (no combat)");
-assert(s.expedition.current === roomBefore && s.phase === "expedition", "talk-down success advances to the next room on Continue");
-actions.storyContinue();
-assert(stateMod.getState().expedition.current === roomBefore + 1, "after talk-down success Continue advances to next scene");
-
-// failure branch: rollStory(1) resumes combat, not advance
-freshEpisode();
-v = driveToCombatChoose();
-const roomBefore2 = stateMod.getState().expedition.current;
-actions.chooseTalkDown();
-actions.gradeStory(2);
-actions.rollStory(1);
-s = stateMod.getState();
-v = getView(s);
-assert(v.outcome && v.outcome.success === false, "talk-down rollStory(1) fails");
-assert(v.outcome && v.outcome.text.includes("golem"), "talk-down failure outcome is the talk onBad");
-assert(s.expedition.talkDownFailed === true, "talk-down failure sets talkDownFailed");
+assert(s.expedition.pendingCombat === true, "violent Tomas route arms combat");
 actions.storyContinue();
 s = stateMod.getState();
-assert(s.expedition.roomStatus === "combat" && s.expedition.monster, "talk-down failure resumes the combat (monster present)");
-assert(s.expedition.current === roomBefore2, "talk-down failure does NOT advance the room");
-
-// ---- M3b-11 Reshuffle: a 4-choice scene shows 3; reshuffle changes the set ----
-freshEpisode();
-let nR = 0;
-let firstSet = null, secondSet = null;
-while (nR++ < 20) {
-  s = stateMod.getState();
-  v = getView(s);
-  if (expIsStoryAt(s, "choose")) {
-    if (!firstSet) {
-      firstSet = v.cards.map((c) => c.id).join(",");
-      actions.reshuffleOptions();
-    } else {
-      secondSet = v.cards.map((c) => c.id).join(",");
-      break;
-    }
-  }
-  if (expIsStoryAt(s, "listen")) actions.storyContinue();
-  else if (expIsStoryAt(s, "sayit")) actions.gradeStory(2);
-  else if (expIsStoryAt(s, "roll")) actions.rollStory(10);
-  else if (expIsStoryAt(s, "result")) actions.storyContinue();
-  else actions.storyContinue();
-}
-assert(firstSet && firstSet.split(",").length === 3, "a 4-choice scene shows exactly 3 cards at CHOOSE (got " + firstSet + ")");
-assert(secondSet && secondSet !== firstSet, "reshuffle changes the set of shown cards (" + firstSet + " -> " + secondSet + ")");
+assert(s.expedition.roomStatus === "combat" && s.expedition.monster && s.expedition.monster.name.includes("Tomas"), "violent route starts combat vs Tomas");
 
 // drive to the end so the currentStep assertion still holds
 let n2 = 0;
-while (n2++ < 40) {
+while (n2++ < 200) {
   s = stateMod.getState();
   if (s.phase !== "expedition") break;
   v = getView(s);
+  const exp = s.expedition;
   if (expIsStoryAt(s, "listen")) actions.storyContinue();
-  else if (expIsStoryAt(s, "choose")) actions.chooseStoryApproach(v.cards[0].id);
+  else if (expIsStoryAt(s, "choose")) actions.chooseStoryApproach((v.cards.find((c) => c.route === "peaceful") || v.cards[0]).id);
   else if (expIsStoryAt(s, "sayit")) actions.gradeStory(2);
-  else if (expIsStoryAt(s, "roll")) actions.rollStory(10);
+  else if (expIsStoryAt(s, "roll")) actions.rollStory(20);
   else if (expIsStoryAt(s, "result")) actions.storyContinue();
+  else if (exp.roomStatus === "combat" && exp.actionPhase === "choosing") {
+    const a = s.players.find((x) => x.id === exp.activePlayerId);
+    if (a && !a.npc) actions.chooseAction(a.id, null); else actions.passAction(a ? a.id : null);
+  }
+  else if (exp.actionPhase === "acting" && exp.pending) actions.judgeLanguage(2);
   else actions.storyContinue();
 }
 

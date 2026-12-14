@@ -192,6 +192,14 @@ function renderStory(v, s) {
     party.appendChild(slot);
   }
   scene.appendChild(party);
+  if (v.npc) {
+    const npcBox = el("div", { class: "story-npc" });
+    mountSprite(npcBox, v.npc.sprite || "bard", "idle-1", intSpriteScale(5));
+    npcBox.appendChild(el("div", { class: "pname-tag" }, `${v.npc.name} — ${v.npc.role}`));
+    npcBox.appendChild(el("div", { class: "npc-disposition" }, `${v.npc.name} feels: ${v.npc.dispositionLabel}`));
+    if (v.npc.line) npcBox.appendChild(el("div", { class: "npc-line" }, v.npc.line));
+    scene.appendChild(npcBox);
+  }
   if (v.monster) {
     const en = el("div", { class: "story-enemy" });
     mountSprite(en, v.monster.id || "grumble-slime", v.monster.hp === 0 ? "down" : "idle-1", intSpriteScale(v.monster.boss ? 2 : 4));
@@ -217,7 +225,8 @@ function renderStory(v, s) {
         el("div", { class: "approach-label" }, c.label),
         el("div", { class: "approach-stat" }, classNameStat(c.stat)),
       ]);
-      if (c.kind) card.appendChild(el("div", { class: "approach-kind" }, c.kind));
+      if (c.route) card.appendChild(el("div", { class: "approach-kind route-" + c.route }, c.route === "peaceful" ? "Talk it out" : "Fight"));
+      else if (c.kind) card.appendChild(el("div", { class: "approach-kind" }, c.kind));
       if (c.stars) card.appendChild(el("div", { class: "approach-stars" }, "★".repeat(c.stars)));
       if (c.starter) card.appendChild(el("div", { class: "approach-starter" }, c.starter));
       card.appendChild(el("div", { class: "approach-bonus" }, `Your bonus +${c.bonusForActor}`));

@@ -1,292 +1,558 @@
 {
-  "version": 2,
+  "version": 3,
   "episodes": [
     {
-      "id": "the-bell-of-bellingham",
-      "name": "The Bell of Bellingham",
-      "goal": "Reach the top of the sunken tower, recover the clapper, and ring the bell to wake the village.",
-      "flavour": "The village bell has not rung in a hundred years. The Moss King took the clapper to the top of the sunken tower. The party climbs to wake the bell.",
+      "id": "the-river-remembers",
+      "name": "The River Remembers",
+      "goal": "Help Emberford cross the river together before the festival — by talking first.",
+      "flavour": "Emberford's festival is tomorrow, but the bridge is closed, the ferry sleeps, and everyone blames the river. The village does not need heroes with swords. It needs people who listen.",
       "scenes": [
         {
-          "id": "the-quiet-village",
-          "kind": "story",
-          "bridge": "The Elder points to her map. The tower is across the river, over the Toll Bridge.",
-          "flavour": "The village of Bellingham is too quiet. The Elder shows you the silent bell in the square. 'Wake our bell,' she says. 'The Moss King stole the clapper.'",
+          "id": "marta-bakery",
+          "kind": "dialogue",
+          "npcId": "marta-baker",
+          "ask": "Marta needs help before she can help you. What do you say?",
+          "flavour": "Marta's bakery smells of warm bread and worry. Empty flour sacks lean by the door. 'The flour is across the river,' she says. 'And Tomas closed the bridge.'",
+          "bridge": "Marta wraps a warm loaf for the road. 'Talk to Tomas. He is scared, not cruel.'",
           "choices": [
             {
-              "id": "promise-bravely",
-              "label": "Promise bravely",
+              "id": "ask-marta",
+              "label": "Ask what she needs",
+              "kind": "peaceful",
+              "stat": "heart",
+              "difficulty": 9,
+              "text": "Ask Marta a polite question about the flour.",
+              "target": "A polite question with 'Could you...?'",
+              "example": "Could you tell us where the flour is?",
+              "starter": "Could you tell us...",
+              "onGood": "Marta explains everything: flour across the river, Tomas afraid, Bram refusing to row. 'You listen. Good.'",
+              "onBad": "Marta sighs. 'Across the river, loves. Like I said.'",
+              "dispositionGood": 2,
+              "dispositionBad": -1,
+              "memoryGood": "You asked Marta what she needed, and listened.",
+              "memoryBad": "You did not really listen to Marta.",
+              "grants": {
+                "flag": "martaTrust",
+                "label": "Marta's Bread"
+              }
+            },
+            {
+              "id": "help-marta",
+              "label": "Offer to help",
+              "kind": "peaceful",
               "stat": "heart",
               "difficulty": 10,
-              "text": "Make a promise about the bell, out loud.",
+              "text": "Offer to help Marta, with a 'We can...' sentence.",
+              "target": "An offer with 'We can' + verb.",
+              "example": "We can carry the sacks and talk to Tomas.",
+              "starter": "We can...",
+              "onGood": "Marta's eyes shine. She gives you her best loaf. 'For Tomas. Even guards get hungry.'",
+              "onBad": "Marta shakes her head. 'Sweet words. But who carries, hm?'",
+              "dispositionGood": 3,
+              "dispositionBad": 0,
+              "memoryGood": "You offered to help Marta before asking for anything.",
+              "memoryBad": "You promised Marta help, but it sounded empty.",
+              "grants": {
+                "flag": "martaTrust",
+                "label": "Marta's Bread"
+              }
+            },
+            {
+              "id": "promise-marta",
+              "label": "Promise the festival bread",
+              "kind": "peaceful",
+              "stat": "mind",
+              "difficulty": 11,
+              "text": "Make a promise about tomorrow's festival.",
               "target": "A promise sentence with 'will'.",
-              "example": "We will wake the bell today, no matter what!",
-              "onGood": "The Elder smiles and hands you a map of the tower.",
-              "onBad": "The Elder nods slowly. 'Hm. We shall see.'",
-              "flag": "elderTrusted",
-              "grants": { "flag": "elderTrusted", "label": "Elder's Map" }
+              "example": "We will bring the flour before the festival.",
+              "starter": "We will...",
+              "onGood": "'A promise!' Marta claps flour off her hands. 'Then take this bread. Promises travel better fed.'",
+              "onBad": "'Promises,' Marta mutters. 'The river is full of them.'",
+              "dispositionGood": 2,
+              "dispositionBad": -1,
+              "memoryGood": "You promised Marta the festival bread would come.",
+              "memoryBad": "Your promise to Marta did not convince her.",
+              "grants": {
+                "flag": "martaTrust",
+                "label": "Marta's Bread"
+              }
             },
             {
-              "id": "explain-kindly",
-              "label": "Explain kindly",
-              "stat": "mind",
-              "difficulty": 11,
-              "text": "Explain why the village needs its bell.",
-              "target": "A reason sentence with 'so that'.",
-              "example": "The bell rings so that everyone knows it is time to gather.",
-              "onGood": "The Elder listens carefully and nods. 'Good reason.'",
-              "onBad": "The Elder frowns a little. 'The reasons grow quieter each year.'"
-            },
-            {
-              "id": "ask-a-question",
-              "label": "Ask a question",
-              "stat": "mind",
-              "difficulty": 10,
-              "text": "Ask the Elder a polite question about the tower.",
-              "target": "A polite question with 'Could you tell us...'",
-              "example": "Could you tell us how high the tower is?",
-              "onGood": "The Elder answers with a story and a warning.",
-              "onBad": "The Elder gives a short, worried answer."
-            },
-            {
-              "id": "offer-a-gift",
-              "label": "Offer a gift",
-              "stat": "heart",
+              "id": "demand-marta",
+              "label": "Demand bread now",
+              "kind": "violent",
+              "stat": "might",
               "difficulty": 12,
-              "text": "Offer the Elder something from the party's pack, with one kind sentence.",
-              "target": "A 'please take this' sentence with an adjective.",
-              "example": "Please take this warm blanket for the cold nights.",
-              "onGood": "The Elder's eyes soften. 'Kind hearts travel far.'",
-              "onBad": "The Elder shakes their head. 'Keep it. You will need it more.'"
+              "text": "Demand bread with a strong 'Give us...' sentence.",
+              "target": "A command sentence.",
+              "example": "Give us bread now, we are in a hurry!",
+              "starter": "Give us...",
+              "onGood": "Marta crosses her arms. 'No. But... you look hungry, not evil. Sit. Talk like people.'",
+              "onBad": "Marta points at the door. 'Out. Emberford feeds friends, not bullies.'",
+              "dispositionGood": -1,
+              "dispositionBad": -3,
+              "memoryGood": "You demanded bread, then calmed down and talked.",
+              "memoryBad": "You tried to bully Marta in her own bakery."
             }
           ]
         },
         {
-          "id": "the-toll-bridge",
-          "kind": "story",
-          "bridge": "Across the bridge, the path enters the Dark Forest. The trees whisper.",
-          "flavour": "A river blocks the way. A grumpy toll-keeper sits by a rope bridge, and he will not move for free.",
-          "choices": [
-            {
-              "id": "ask-politely",
-              "label": "Ask politely",
-              "stat": "heart",
-              "difficulty": 11,
-              "text": "Ask the toll-keeper politely to let the party cross.",
-              "target": "A polite question with 'May we' or 'Could we'.",
-              "example": "Could we please cross the bridge, kind keeper?",
-              "onGood": "The keeper shrugs and lowers the rope. 'Fine. Go on, then.'",
-              "onBad": "The keeper shakes his head. 'No sweet words, no crossing.'",
-              "flag": "keeperHelped",
-              "grants": { "flag": "keeperHelped", "label": "Toll-keeper's Rope" }
-            },
-            {
-              "id": "make-a-deal",
-              "label": "Make a deal",
-              "stat": "mind",
-              "difficulty": 12,
-              "text": "Offer the keeper a deal.",
-              "target": "A conditional with 'if'.",
-              "example": "If you let us cross, we will bring you a bell's tune.",
-              "onGood": "The keeper's eyes light up. 'A tune? Deal!'",
-              "onBad": "The keeper taps his coins. 'Not good enough.'",
-              "flag": "keeperHelped",
-              "grants": { "flag": "keeperHelped", "label": "Toll-keeper's Rope" }
-            },
-            {
-              "id": "tell-a-joke",
-              "label": "Tell a joke",
-              "stat": "heart",
-              "difficulty": 10,
-              "text": "Make the keeper laugh with one funny sentence.",
-              "target": "A funny sentence with a comparison.",
-              "example": "My hero is as clumsy as a goat in a rainstorm!",
-              "onGood": "The keeper laughs so hard he drops the rope. 'Go on! Go!'",
-              "onBad": "The keeper just stares. 'I have heard funnier bells.'",
-              "flag": "keeperHelped",
-              "grants": { "flag": "keeperHelped", "label": "Toll-keeper's Rope" }
-            }
-          ]
-        },
-        {
-          "id": "the-dark-forest",
-          "kind": "story",
-          "bridge": "Past the forest, the Tower of Echoes rises from the mud. Something big blocks the door.",
-          "flavour": "Inside the forest, a wise owl sits on a branch and will only let you pass if you answer well.",
+          "id": "tomas-bridge",
+          "kind": "dialogue",
+          "npcId": "tomas-guard",
+          "ask": "Tomas will not open the bridge. Words, or swords?",
+          "flavour": "Tomas stands on the bridge with a spear and a worried face. Below, something big moves in the green water. 'Closed,' he says. 'Nobody crosses. Nobody drowns on my watch.'",
+          "bridge": "The bridge gate creaks open. On the far bank, Lina waves from her boat.",
           "conditional": {
-            "flag": "elderTrusted",
+            "flag": "martaTrust",
             "whenSet": {
               "difficultyBonus": -2,
-              "flavour": "The Elder's map shows the owl's tree. You know what to say."
+              "flavour": "Tomas stands on the bridge, spear ready — then he smells Marta's bread. His stomach growls louder than the river. 'Is that... Marta's loaf?' he asks, trying not to smile."
             },
-            "whenUnset": {
-              "difficultyBonus": 0
-            }
+            "whenUnset": {}
           },
           "choices": [
             {
-              "id": "answer-the-riddle",
-              "label": "Answer the riddle",
+              "id": "explain-tomas",
+              "label": "Explain the festival",
+              "kind": "peaceful",
               "stat": "mind",
-              "difficulty": 12,
-              "text": "Answer the owl's riddle: 'What gets bigger the more you take away from it?'",
-              "target": "A complete answer with 'the more... the more'.",
-              "example": "The more you take from a hole, the bigger the hole gets.",
-              "onGood": "The owl hoots happily and points to a hidden path.",
-              "onBad": "The owl tilts its head. 'Close! Think about holes.'",
-              "flag": "owlHelp",
-              "grants": { "flag": "owlHelp", "label": "Owl's Feather" }
+              "difficulty": 11,
+              "text": "Explain why the village must cross today.",
+              "target": "A reason sentence with 'because'.",
+              "example": "We must cross because the festival is tomorrow.",
+              "starter": "We must cross because...",
+              "onGood": "Tomas lowers his spear. 'Because of the festival... Marta would kill me if there is no bread. Cross. Carefully.'",
+              "onBad": "'Festival,' Tomas snorts. 'Funerals have no bread either. Hm. Cross, but slowly.'",
+              "dispositionGood": 2,
+              "dispositionBad": 0,
+              "memoryGood": "You explained the festival to Tomas instead of pushing past him.",
+              "memoryBad": "Tomas let you cross, but he did not like how you asked.",
+              "grants": {
+                "flag": "bridgeOpen",
+                "label": "Open Bridge"
+              }
             },
             {
-              "id": "reason-aloud",
-              "label": "Reason aloud",
-              "stat": "mind",
-              "difficulty": 13,
-              "text": "Explain your idea step by step to the owl.",
-              "target": "Sequence words: 'First... then... finally...'",
-              "example": "First we listen, then we think, finally we answer.",
-              "onGood": "The owl nods slowly. 'A clear mind. Pass.'",
-              "onBad": "The owl hoots once. 'Too many words, little sense.'"
-            },
-            {
-              "id": "be-very-quiet",
-              "label": "Be very quiet",
-              "stat": "agility",
+              "id": "ask-tomas-fear",
+              "label": "Ask about his fear",
+              "kind": "peaceful",
+              "stat": "heart",
               "difficulty": 10,
-              "text": "Give one quiet, calm command to the party.",
-              "target": "A short command with an adverb.",
-              "example": "Tiptoe quietly, everyone.",
-              "onGood": "The owl is so impressed by the silence it flies away. 'Pass!'",
-              "onBad": "A twig snaps. The owl looks annoyed but lets you pass."
+              "text": "Ask Tomas a kind question about the river.",
+              "target": "A kind question about feelings.",
+              "example": "What are you afraid of in the river?",
+              "starter": "What are you afraid of...?",
+              "onGood": "Tomas blinks. Nobody asked before. 'The splash. My brother's boat. If it is only the old turtle... cross, and tell Lina I said sorry.'",
+              "onBad": "Tomas grips his spear. 'Afraid? Me? Cross before I change my mind.'",
+              "dispositionGood": 3,
+              "dispositionBad": -1,
+              "memoryGood": "You asked Tomas what he was afraid of.",
+              "memoryBad": "You laughed at Tomas's fear of the river.",
+              "grants": {
+                "flag": "bridgeOpen",
+                "label": "Open Bridge"
+              }
+            },
+            {
+              "id": "offer-bread-tomas",
+              "label": "Share Marta's bread",
+              "kind": "peaceful",
+              "stat": "heart",
+              "difficulty": 9,
+              "text": "Offer Tomas some bread, politely.",
+              "target": "An offer with 'Would you like...?'",
+              "example": "Would you like some of Marta's bread?",
+              "starter": "Would you like...?",
+              "onGood": "Tomas eats like a man forgiving the world. 'Marta sent you. Fine. Bridge is open — and tell her Tomas says thank you.'",
+              "onBad": "Tomas takes the bread but frowns. 'Bribery tastes good. Cross. This once.'",
+              "dispositionGood": 3,
+              "dispositionBad": 0,
+              "memoryGood": "You shared Marta's bread with Tomas on the bridge.",
+              "memoryBad": "Tomas took the bread but felt bribed.",
+              "grants": {
+                "flag": "bridgeOpen",
+                "label": "Open Bridge"
+              }
+            },
+            {
+              "id": "fight-tomas",
+              "label": "Threaten and fight Tomas",
+              "kind": "violent",
+              "stat": "might",
+              "difficulty": 12,
+              "text": "Threaten Tomas with a strong sentence.",
+              "target": "A threat with 'or else'.",
+              "example": "Open the bridge or else we fight!",
+              "starter": "Open the bridge or else...",
+              "onGood": "Tomas steps back, shaken. 'You want a fight? Fine. But Emberford will remember this.'",
+              "onBad": "Tomas raises his spear. 'Then Emberford will remember who started it.'",
+              "dispositionGood": -3,
+              "dispositionBad": -4,
+              "memoryGood": "You threatened Tomas and forced the bridge.",
+              "memoryBad": "You attacked Tomas, the bridge guard.",
+              "combatMonsterId": "tomb-guard",
+              "combatName": "Tomas, Bridge Guard"
             }
           ]
         },
         {
-          "id": "the-tower",
-          "kind": "combat",
-          "level": 2,
-          "bridge": "The golem falls into dust. The stairs are open. You climb, and climb, and climb.",
-          "monsterId": "cracked-golem",
-          "flavour": "At last, the Tower of Echoes. The Moss King's guard — a golem of cracked stone — blocks the stairs. Only a strong heart and strong words can move it.",
-          "prompt": {
-            "text": "Tell the golem why the bell must ring again.",
-            "target": "A sentence with 'because'.",
-            "example": "The bell must ring because the village has been silent for a hundred years."
-          },
-          "onGood": "The golem rumbles, confused, and gives you an opening.",
-          "onBad": "The golem gives no ground. It attacks!",
-          "talkDown": {
-            "label": "Talk it down",
-            "stat": "heart",
-            "difficulty": 14,
-            "text": "Persuade the golem to step aside with one kind, clear sentence.",
-            "target": "A polite request with 'please' or 'could you'.",
-            "example": "Please let us pass, great golem — the bell must ring again.",
-            "onGood": "The golem blinks slowly, then bows and steps aside. No fight needed!",
-            "onBad": "The golem does not understand. It raises a stone fist and attacks!"
+          "id": "lina-riverbank",
+          "kind": "dialogue",
+          "npcId": "lina-fisher",
+          "ask": "Lina knows the river's secret. How do you talk to her?",
+          "flavour": "Lina sits in her boat fixing a torn net, feet in the water. 'Tomas let you cross?' she grins. 'Then you are either kind or scary. Which one?'",
+          "bridge": "Lina ties a knot in your rope. 'Old Mossback loves bread and slow songs. Bram knows. Go on.'",
+          "choices": [
+            {
+              "id": "ask-lina",
+              "label": "Ask about the splash",
+              "kind": "peaceful",
+              "stat": "mind",
+              "difficulty": 9,
+              "text": "Ask Lina what makes the big splash.",
+              "target": "A question with 'What...?'",
+              "example": "What makes that big splash in the river?",
+              "starter": "What makes...?",
+              "onGood": "'Old Mossback!' Lina laughs. 'A giant turtle. Hungry, old, and tired of boats bumping him.'",
+              "onBad": "Lina shrugs. 'Ask the river. He answers with splashes.'",
+              "dispositionGood": 2,
+              "dispositionBad": 0,
+              "memoryGood": "You asked Lina about the river instead of guessing.",
+              "memoryBad": "You did not believe Lina about the turtle.",
+              "grants": {
+                "flag": "linaTrust",
+                "label": "Lina's Knot"
+              }
+            },
+            {
+              "id": "help-lina-net",
+              "label": "Help fix the net",
+              "kind": "peaceful",
+              "stat": "agility",
+              "difficulty": 10,
+              "text": "Offer to help Lina with her net.",
+              "target": "An offer with 'Let me...'",
+              "example": "Let me hold the net while you tie it.",
+              "starter": "Let me...",
+              "onGood": "Four hands, one net, zero knots wrong. Lina ties a lucky knot in your rope. 'For Bram. He trusts knots.'",
+              "onBad": "The net tangles worse. Lina sighs. 'Okay. You talk, I tie.'",
+              "dispositionGood": 3,
+              "dispositionBad": 0,
+              "memoryGood": "You helped Lina fix her fishing net.",
+              "memoryBad": "You tangled Lina's net and laughed about it.",
+              "grants": {
+                "flag": "linaTrust",
+                "label": "Lina's Knot"
+              }
+            },
+            {
+              "id": "comfort-lina",
+              "label": "Say the turtle is not a monster",
+              "kind": "peaceful",
+              "stat": "heart",
+              "difficulty": 11,
+              "text": "Say something kind about Old Mossback.",
+              "target": "A kind sentence with an adjective.",
+              "example": "Old Mossback is gentle, not dangerous.",
+              "starter": "Old Mossback is...",
+              "onGood": "Lina beams. 'Finally! Adults with eyes. Feed him, sing slow, and Bram will row.'",
+              "onBad": "Lina rolls her eyes. 'Sure. And Tomas is a poet.'",
+              "dispositionGood": 2,
+              "dispositionBad": -1,
+              "memoryGood": "You said Old Mossback was gentle, not a monster.",
+              "memoryBad": "You called Old Mossback a monster in front of Lina.",
+              "grants": {
+                "flag": "linaTrust",
+                "label": "Lina's Knot"
+              }
+            },
+            {
+              "id": "mock-lina",
+              "label": "Mock her turtle story",
+              "kind": "violent",
+              "stat": "might",
+              "difficulty": 12,
+              "text": "Mock Lina with a rude sentence.",
+              "target": "A rude sentence.",
+              "example": "Your turtle story is stupid, little fisher.",
+              "starter": "Your story is...",
+              "onGood": "Lina goes quiet. 'Fine. Cross without me. The river keeps receipts.'",
+              "onBad": "Lina splashes you with her oar. 'Emberford remembers rude people.'",
+              "dispositionGood": -2,
+              "dispositionBad": -3,
+              "memoryGood": "You mocked Lina, then apologised.",
+              "memoryBad": "You mocked Lina and her turtle."
+            }
+          ],
+          "conditional": {
+            "flag": "bridgeOpen",
+            "whenSet": {
+              "flavour": "Lina sits in her boat fixing a torn net, feet in the water. 'Tomas opened the bridge for you?' she grins. 'Then you talked. Good. Talkers survive this river.'"
+            },
+            "whenUnset": {
+              "flavour": "Lina sits in her boat fixing a torn net, feet in the water. 'You crossed somehow,' she says carefully. 'Kind or scary — which one are you?'"
+            }
           }
         },
         {
-          "id": "the-clapper",
-          "kind": "story",
-          "bridge": "Clapper in hand, you run back to Bellingham. The whole village waits in the square.",
-          "flavour": "High in the tower, the clapper hangs on a chain above a bottomless drop. One brave voice must guide the climber.",
+          "id": "old-mossback",
+          "kind": "dialogue",
+          "npcId": "lina-fisher",
+          "ask": "Old Mossback rises from the river. Feed him, sing to him — or fight him?",
+          "flavour": "The water lifts. Old Mossback, a turtle as big as a boat, blinks at you with ancient, hungry eyes. The ferry rope is tangled around his shell.",
+          "bridge": "The rope comes free. Bram's ferry bumps gently against the dock, ready at last.",
           "conditional": {
-            "flag": "keeperHelped",
+            "flag": "linaTrust",
             "whenSet": {
               "difficultyBonus": -2,
-              "flavour": "The toll-keeper gave you a strong rope at the bridge. It makes the climb easier."
+              "flavour": "The water lifts. Old Mossback rises, sniffs Lina's lucky knot on your rope, and waits — hungry, patient, trusting you because Lina does."
             },
-            "whenUnset": {
-              "difficultyBonus": 0,
-              "flavour": "No rope, no help. The climb is steep and the chain swings far."
-            }
+            "whenUnset": {}
           },
           "choices": [
             {
-              "id": "order-carefully",
-              "label": "Order carefully",
-              "stat": "agility",
-              "difficulty": 13,
-              "text": "Shout an order to the climber, using 'carefully'.",
-              "target": "An instruction with the adverb 'carefully'.",
-              "example": "Carefully grab the chain, and don't look down!",
-              "onGood": "The clapper is caught! The party races back down.",
-              "onBad": "The clapper swings away, but one brave jump still catches it.",
-              "flag": "clapperCaught"
+              "id": "feed-mossback",
+              "label": "Feed him Marta's bread",
+              "kind": "peaceful",
+              "stat": "heart",
+              "difficulty": 10,
+              "text": "Offer bread to Old Mossback, gently.",
+              "target": "A gentle offer sentence.",
+              "example": "Here, old friend, this bread is for you.",
+              "starter": "Here, old friend...",
+              "onGood": "Mossback eats slowly, sighs like a warm wind, and slides away from the rope. The river is calm.",
+              "onBad": "Mossback snaps at the bread and splashes everyone. Still, he moves — a little.",
+              "dispositionGood": 2,
+              "dispositionBad": 0,
+              "memoryGood": "You fed Old Mossback instead of fighting him.",
+              "memoryBad": "You threw bread at Old Mossback like he was a dog.",
+              "grants": {
+                "flag": "mossbackCalm",
+                "label": "Calm River"
+              }
             },
             {
-              "id": "encourage-loudly",
-              "label": "Encourage loudly",
+              "id": "sing-mossback",
+              "label": "Sing a slow song",
+              "kind": "peaceful",
               "stat": "heart",
               "difficulty": 11,
-              "text": "Cheer the climber on with one strong sentence.",
-              "target": "An encouraging sentence with 'you can'.",
-              "example": "You can do this, we are right behind you!",
-              "onGood": "Your words carry the climber up. The clapper is caught!",
-              "onBad": "The climber pauses, then jumps anyway. Barely caught."
+              "text": "Sing or say a slow, calm sentence to the turtle.",
+              "target": "A calm sentence with 'slowly'.",
+              "example": "We cross slowly, and the river is our friend.",
+              "starter": "We cross slowly...",
+              "onGood": "Your slow words roll over the water. Mossback closes his eyes and drifts aside, humming in his shell.",
+              "onBad": "Your song scares the fish. Mossback drifts aside anyway, judging you silently.",
+              "dispositionGood": 2,
+              "dispositionBad": 0,
+              "memoryGood": "You sang Old Mossback calm.",
+              "memoryBad": "Your singing scared every fish in Emberford.",
+              "grants": {
+                "flag": "mossbackCalm",
+                "label": "Calm River"
+              }
             },
             {
-              "id": "describe-the-plan",
-              "label": "Describe the plan",
+              "id": "explain-mossback",
+              "label": "Explain you mean no harm",
+              "kind": "peaceful",
               "stat": "mind",
               "difficulty": 12,
-              "text": "Describe the safest plan in two clear steps.",
-              "target": "Two steps with 'first' and 'then'.",
-              "example": "First hold the rope tight, then swing to the chain.",
-              "onGood": "The plan works perfectly. The clapper falls into your hands.",
-              "onBad": "The plan is close, but the clapper nearly drops. Still caught!"
+              "text": "Explain that you only want to cross.",
+              "target": "A sentence with 'We only want to...'",
+              "example": "We only want to cross and help the village.",
+              "starter": "We only want to...",
+              "onGood": "Mossback tilts his great head, listens, and moves. Lina whispers: 'He understood. He always understands.'",
+              "onBad": "Mossback does not move. Lina feeds him herself. 'Words are cheap. Bread is better.'",
+              "dispositionGood": 2,
+              "dispositionBad": -1,
+              "memoryGood": "You explained yourselves to Old Mossback.",
+              "memoryBad": "Old Mossback ignored your big speech.",
+              "grants": {
+                "flag": "mossbackCalm",
+                "label": "Calm River"
+              }
+            },
+            {
+              "id": "fight-mossback",
+              "label": "Fight Old Mossback",
+              "kind": "violent",
+              "stat": "might",
+              "difficulty": 13,
+              "text": "Shout a battle sentence at the turtle.",
+              "target": "A battle shout.",
+              "example": "Move, monster, or we will fight you!",
+              "starter": "Move, monster...",
+              "onGood": "Mossback rears up, hurt and angry. Lina screams: 'He is not a monster!'",
+              "onBad": "Mossback's shell turns your weapons. Now he is angry, and Lina will never forget this.",
+              "dispositionGood": -4,
+              "dispositionBad": -4,
+              "memoryGood": "You fought Old Mossback, the gentle turtle.",
+              "memoryBad": "You attacked Old Mossback in front of Lina.",
+              "combatMonsterId": "mossbeard",
+              "combatName": "Old Mossback"
             }
           ]
         },
         {
-          "id": "the-bell-rings",
-          "kind": "story",
-          "flavour": "Back in the square, the party fits the clapper into the bell. The whole village watches in silence, waiting for one voice.",
+          "id": "bram-ferry",
+          "kind": "dialogue",
+          "npcId": "bram-ferryman",
+          "ask": "Bram decides who crosses. What kind of people are you?",
+          "flavour": "Bram leans on his oar, watching everything. 'Bridge open, turtle calm, village talking,' he says. 'Maybe today the ferry rows. Convince me.'",
+          "bridge": "The ferry slides into the green water. Emberford waves from both banks.",
           "conditional": {
-            "flag": "owlHelp",
+            "flag": "mossbackCalm",
             "whenSet": {
-              "flavour": "The owl's feather glows in your pocket. Back in the square, the party fits the clapper into the bell. The whole village watches in silence, waiting for one voice."
+              "difficultyBonus": -1,
+              "flavour": "Bram leans on his oar. 'Tomas opened his bridge for you. Marta fed you. Lina trusts you. And Old Mossback is calm. Hm. The river is changing its mind about people.'"
             },
-            "whenUnset": {
-              "flavour": "Back in the square, the party fits the clapper into the bell. The whole village watches in silence, waiting for one voice."
-            }
+            "whenUnset": {}
           },
           "choices": [
             {
-              "id": "wish-out-loud",
-              "label": "Wish out loud",
-              "stat": "heart",
-              "difficulty": 10,
-              "text": "Say one sentence to wake the bell and the village.",
-              "target": "A wish with 'may'.",
-              "example": "May this bell ring for a hundred more years!",
-              "onGood": "BONG! The bell rings across the valley. The village cheers!",
-              "onBad": "BONG! The bell rings, a little off-key. The village cheers anyway."
-            },
-            {
-              "id": "shout-the-promise",
-              "label": "Shout the promise",
-              "stat": "heart",
-              "difficulty": 12,
-              "text": "Shout the promise from the very first scene, all together.",
-              "target": "A promise sentence with 'we will'.",
-              "example": "We will never let the bell be silent again!",
-              "onGood": "BONG! The bell rings loud and true. The whole class is the hero!",
-              "onBad": "BONG! The bell rings, a little shy, then grows stronger."
-            },
-            {
-              "id": "name-the-village",
-              "label": "Name the village",
+              "id": "thank-bram",
+              "label": "Thank Bram and the river",
+              "kind": "peaceful",
               "stat": "heart",
               "difficulty": 9,
-              "text": "Say one kind sentence about Bellingham.",
-              "target": "A sentence with an adjective before a noun.",
-              "example": "This brave little village deserves its bell.",
-              "onGood": "BONG! The bell rings, and the village smiles for the first time in a century.",
-              "onBad": "BONG! The bell rings once, then twice, then happily."
+              "text": "Thank Bram with a kind sentence.",
+              "target": "A thank-you sentence with 'for'.",
+              "example": "Thank you for waiting for the village.",
+              "starter": "Thank you for...",
+              "onGood": "Bram smiles into his beard. 'Gratitude rows well. Get in, all of you.'",
+              "onBad": "Bram nods slowly. 'Words. But good words. Get in.'",
+              "dispositionGood": 2,
+              "dispositionBad": 0,
+              "memoryGood": "You thanked Bram and the river before crossing.",
+              "memoryBad": "You forgot to thank Bram.",
+              "grants": {
+                "flag": "ferryRows",
+                "label": "Ferry Crossing"
+              }
+            },
+            {
+              "id": "help-bram-row",
+              "label": "Offer to row together",
+              "kind": "peaceful",
+              "stat": "might",
+              "difficulty": 10,
+              "text": "Offer to help Bram row.",
+              "target": "An offer with 'We can help...'",
+              "example": "We can help you row across the river.",
+              "starter": "We can help...",
+              "onGood": "Many hands, one oar, much laughing. Bram lets the smallest hero steer. 'Together. That is the secret.'",
+              "onBad": "The ferry spins in a circle. Bram sighs. 'Together, but slower.'",
+              "dispositionGood": 3,
+              "dispositionBad": 0,
+              "memoryGood": "You rowed the ferry together with Bram.",
+              "memoryBad": "You nearly spun Bram's ferry in a circle.",
+              "grants": {
+                "flag": "ferryRows",
+                "label": "Ferry Crossing"
+              }
+            },
+            {
+              "id": "promise-bram",
+              "label": "Promise to protect the river",
+              "kind": "peaceful",
+              "stat": "mind",
+              "difficulty": 11,
+              "text": "Promise Bram something about the river's future.",
+              "target": "A promise with 'will' and 'never'.",
+              "example": "We will never hurt Old Mossback again.",
+              "starter": "We will never...",
+              "onGood": "Bram studies your faces. 'A promise to a river is a serious thing. Row with me.'",
+              "onBad": "'Promises sink,' Bram says. 'But you may row and prove it.'",
+              "dispositionGood": 2,
+              "dispositionBad": -1,
+              "memoryGood": "You promised Bram to protect the river.",
+              "memoryBad": "Bram did not believe your promise to the river.",
+              "grants": {
+                "flag": "ferryRows",
+                "label": "Ferry Crossing"
+              }
+            },
+            {
+              "id": "order-bram",
+              "label": "Order Bram to row",
+              "kind": "violent",
+              "stat": "might",
+              "difficulty": 12,
+              "text": "Order Bram to row, rudely.",
+              "target": "A rude command.",
+              "example": "Row now, old man, we paid in trouble already!",
+              "starter": "Row now...",
+              "onGood": "Bram does not move. 'The ferry rows for friends.' Silence. Then, slowly, he rows — for Emberford, not for you.",
+              "onBad": "Bram sits down. 'No.' Lina has to beg him for an hour.",
+              "dispositionGood": -2,
+              "dispositionBad": -3,
+              "memoryGood": "You ordered Bram around, then felt ashamed.",
+              "memoryBad": "You shouted orders at Bram the ferryman."
             }
           ]
+        },
+        {
+          "id": "festival-morning",
+          "kind": "story",
+          "ask": "The festival begins. What does Emberford remember about you?",
+          "flavour": "Festival morning. Marta's bread steams, Tomas guards the open bridge with a smile, Lina feeds Mossback, and Bram rows children across for free. Emberford crosses together now.",
+          "choices": [
+            {
+              "id": "celebrate-together",
+              "label": "Celebrate with everyone",
+              "kind": "peaceful",
+              "stat": "heart",
+              "difficulty": 9,
+              "text": "Say a happy sentence about the village.",
+              "target": "A sentence with 'together'.",
+              "example": "Today Emberford eats and sings together.",
+              "starter": "Today Emberford...",
+              "onGood": "Marta cries happy tears into the flour. Tomas dances. Badly. Lina will tell this story for years.",
+              "onBad": "The words stumble, but the bread is warm and nobody minds.",
+              "dispositionGood": 1,
+              "dispositionBad": 0
+            },
+            {
+              "id": "thank-village",
+              "label": "Thank the whole village",
+              "kind": "peaceful",
+              "stat": "heart",
+              "difficulty": 10,
+              "text": "Thank Marta, Tomas, Lina and Bram by name.",
+              "target": "A thank-you sentence with names.",
+              "example": "Thank you, Marta, Tomas, Lina and Bram.",
+              "starter": "Thank you...",
+              "onGood": "Four faces light up. Bram says: 'Come back next festival. The river will remember you.'",
+              "onBad": "You forget a name. Lina shouts it helpfully. Everyone laughs.",
+              "dispositionGood": 1,
+              "dispositionBad": 0
+            },
+            {
+              "id": "promise-return",
+              "label": "Promise to return",
+              "kind": "peaceful",
+              "stat": "mind",
+              "difficulty": 10,
+              "text": "Promise to come back to Emberford.",
+              "target": "A promise with 'will come back'.",
+              "example": "We will come back for the next festival.",
+              "starter": "We will come back...",
+              "onGood": "'Then it is settled,' says Marta, packing bread for the road. 'Emberford keeps a place for you.'",
+              "onBad": "'We shall see,' says Tomas, but he is smiling.",
+              "dispositionGood": 1,
+              "dispositionBad": 0
+            }
+          ],
+          "conditional": {
+            "flag": "ferryRows",
+            "whenSet": {
+              "flavour": "Festival morning. The ferry Bram rowed for you brings the last flour, Marta's bread steams, Tomas guards the open bridge with a smile, and Lina feeds Mossback. Emberford crosses together now."
+            },
+            "whenUnset": {}
+          }
         }
       ]
     }

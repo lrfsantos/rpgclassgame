@@ -67,8 +67,8 @@ export function mountGm(container) {
       } else {
         const letter = ev.key.toUpperCase();
         let chosen = null;
-        if (n >= 1 && n <= 3) chosen = root.querySelector(`[data-approach-num="${n}"]`);
-        else if (["A", "B", "C"].includes(letter)) chosen = root.querySelector(`[data-approach-key="${letter}"]`);
+        if (n >= 1 && n <= 4) chosen = root.querySelector(`[data-approach-num="${n}"]`);
+        else if (["A", "B", "C", "D"].includes(letter)) chosen = root.querySelector(`[data-approach-key="${letter}"]`);
         if (chosen && !chosen.disabled) chosen.click();
       }
     } else if (step === "sayit") {
@@ -198,6 +198,9 @@ export function mountGm(container) {
         break;
       case "delete-save":
         actions.deleteSave();
+        break;
+      case "reset-world":
+        actions.resetWorldMemory();
         break;
       case "toggle-mute": {
         audio.setMuted(!audio.isMuted());
@@ -375,6 +378,7 @@ function renderMore(s) {
     inner.appendChild(el("button", { "data-action": "back-to-lobby" }, "Back to lobby"));
   }
   inner.appendChild(el("button", { "data-action": "delete-save", class: "danger" }, "Delete save"));
+  inner.appendChild(el("button", { "data-action": "reset-world", class: "danger" }, "Forget NPC memory (new class)"));
   more.appendChild(inner);
   return more;
 }
@@ -508,6 +512,19 @@ function renderPlay(s) {
   }
   body.appendChild(panel);
 
+  if (view.npc) {
+    const npcPanel = el("div", { class: "window npc-panel" });
+    npcPanel.appendChild(el("h3", {}, `${view.npc.name} — ${view.npc.role}`));
+    npcPanel.appendChild(el("p", {}, `Disposition: ${view.npc.dispositionLabel} (${view.npc.disposition >= 0 ? "+" : ""}${view.npc.disposition}) · met ${view.npc.met} time(s)`));
+    npcPanel.appendChild(el("p", { class: "muted" }, `Teacher only — personality: ${view.npc.personality}`));
+    npcPanel.appendChild(el("p", { class: "muted" }, `Teacher only — goal: ${view.npc.goal}`));
+    if (view.npc.memory && view.npc.memory.length) {
+      npcPanel.appendChild(el("p", { class: "muted" }, "Remembers: " + view.npc.memory.join(" ")));
+    }
+    npcPanel.appendChild(el("p", { class: "muted" }, "Grade the English: Great warms the NPC (+1), Weak cools them (-1). Peaceful choices resolve without combat; violent choices start a fight and are remembered."));
+    body.appendChild(npcPanel);
+  }
+
   // Director Card: the current step's controls ONLY. Hide, never disable.
   const card = el("div", { class: "director-card" });
   const prim = primaryLabel(s);
@@ -531,7 +548,7 @@ function renderPlay(s) {
           "data-approach-num": String(i + 1),
           "data-approach-key": c.key,
           class: "approach-btn",
-        }, `${c.key}. ${c.label} — ${classNameStat(c.stat)} (${c.stars})`));
+        }, `${c.key}. ${c.label}${c.route ? " [" + (c.route === "peaceful" ? "talk" : "fight") + "]" : ""} — ${classNameStat(c.stat)} (${c.stars})`));
       });
       choose.appendChild(el("button", { "data-action": "reshuffle-options", class: "primary" }, "Reshuffle options"));
       card.appendChild(choose);

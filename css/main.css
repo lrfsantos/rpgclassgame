@@ -471,3 +471,12 @@ body, button, input, select, textarea, .window, .muted, .log-entry { font-family
 .title-party-row { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(18px * var(--ss)); }
 .title-class-name { font-family: var(--font-body); color: var(--bone-dim); font-size: calc(24px * var(--ss)); }
 .stage-read { font-family: var(--font-body); color: var(--bone); font-size: calc(34px * var(--ss)); }
+
+/* NPC dialogue (v2.4): named people, disposition, peaceful vs violent routes */
+.story-npc { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.story-npc .pname-tag { font-family: var(--font-body); font-weight: 700; color: var(--bone); font-size: calc(30px * var(--ss)); background: #0008; padding: 2px 10px; }
+.npc-disposition { font-family: var(--font-body); color: var(--gold); font-size: calc(28px * var(--ss)); }
+.npc-line { font-family: var(--font-body); color: var(--bone); font-size: calc(32px * var(--ss)); text-align: center; max-width: 80%; }
+.approach-kind.route-peaceful { color: var(--moss, #6a994e); }
+.approach-kind.route-violent { color: var(--ember); }
+.gm .npc-panel { border: 2px solid var(--gold); }

@@ -42,9 +42,13 @@ subpath. It is *not* cached offline (no service worker yet).
 4. Choose a mode:
    - **Random Expedition** — a themed 9-room run (combat, challenges, traps,
      treasure, rest, events, a final boss).
-   - **Story Episode** (e.g. "The Bell of Bellingham") — a linear story where
-     the class answers "Say it" prompts out loud; the teacher grades
-     Weak/Good/Great and the English decides what happens next.
+   - **Story Episode** ("The River Remembers") — a connected arc in the
+     village of Emberford. The class talks to named NPCs (Marta, Tomas,
+     Lina, Bram) who have personalities, goals and persistent memory:
+     they remember the class between sessions. Every encounter can be
+     solved by talking; fighting is possible, and remembered. The teacher
+     grades Weak/Good/Great — the English moves both the dice and the
+     relationship. Roadmap: `docs/ROADMAP_SALA.md`.
 5. Play. Dice, HP, Focus, spotlight rounds, Assists and language checks are all
    run by the game; the teacher judges spoken English and improvises.
 
@@ -69,7 +73,8 @@ Everything the players meet is **data**, not code. Edit the JSON files in
 | `content/skills.json`  | Class skills (dice, effects, flavour)               |
 | `content/monsters.json`| Monsters (HP, dice, difficulty, quirks, vocab hooks)|
 | `content/rooms.json`   | Expedition room templates by themed deck            |
-| `content/episodes.json`| Scripted story episodes (scenes, prompts, flags)    |
+| `content/episodes.json`| Story arcs (dialogue/story scenes, choices, flags)  |
+| `content/npcs.json`    | Named NPCs (personality, goal, greetings, memory)   |
 | `content/vocabulary.json` | Language-check prompt packs (A2–B2)              |
 | `content/prompts.json` | Narration and speaking prompts for each situation   |
 

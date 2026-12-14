@@ -17,6 +17,7 @@ const FILES = [
   "prompts.json",
   "episodes.json",
   "approaches.json",
+  "npcs.json",
 ];
 
 const STATS = ["might", "agility", "mind", "heart"];
@@ -34,6 +35,7 @@ const VALIDATORS = {
   "prompts.json": validatePrompts,
   "episodes.json": validateEpisodes,
   "approaches.json": validateApproaches,
+  "npcs.json": validateNpcs,
 };
 
 let cache = null;
@@ -81,6 +83,8 @@ function buildIndex(loaded) {
   const monsters = loaded["monsters.json"].monsters;
   const decks = loaded["rooms.json"].decks;
   const episodes = loaded["episodes.json"] ? loaded["episodes.json"].episodes : [];
+  const npcs = loaded["npcs.json"] ? loaded["npcs.json"].npcs : [];
+  const npcById = new Map(npcs.map((n) => [n.id, n]));
   const approaches = loaded["approaches.json"] ? loaded["approaches.json"].pools : {};
   const skillById = new Map(skills.map((s) => [s.id, s]));
   const classById = new Map(classes.map((c) => [c.id, c]));
@@ -114,6 +118,10 @@ function buildIndex(loaded) {
   for (const ep of episodes) {
     for (const sc of (ep.scenes || [])) {
       if (sc.kind === "combat" && !monsterById.has(sc.monsterId)) errs.push(`episodes.json: episode "${ep.id}" scene "${sc.id}" references unknown monster "${sc.monsterId}"`);
+      if (sc.kind === "dialogue" && !npcById.has(sc.npcId)) errs.push(`episodes.json: episode "${ep.id}" scene "${sc.id}" references unknown npc "${sc.npcId}" (see content/npcs.json)`);
+      for (const c of (sc.choices || [])) {
+        if (c.combatMonsterId && !monsterById.has(c.combatMonsterId)) errs.push(`episodes.json: episode "${ep.id}" scene "${sc.id}" choice "${c.id}" references unknown combatMonsterId "${c.combatMonsterId}"`);
+      }
     }
   }
 
@@ -132,11 +140,13 @@ function buildIndex(loaded) {
     playerNames: loaded["prompts.json"].playerNames,
     narrations: loaded["prompts.json"].narrations,
     episodes,
+    npcs,
     approaches,
   };
 }
 
-const SCENE_KINDS = ["story", "combat"];
+const SCENE_KINDS = ["story", "combat", "dialogue"];
+const CHOICE_KINDS = ["peaceful", "violent", "neutral"];
 const POOL_KINDS = ["challenge", "trap"];
 const APPROACH_KEYS = ["id", "kind", "label", "stat", "difficulty", "text", "starter", "target", "example", "onGood", "onBad"];
 function validateApproaches(data) {
@@ -174,16 +184,21 @@ function validateEpisodes(data) {
       ...fail(typeof ep.name === "string" && ep.name, `episode ${ep.id}: missing name`),
       ...fail(typeof ep.goal === "string" && ep.goal, `episode ${ep.id}: missing goal (shown on Stage)`),
       ...fail(Array.isArray(ep.scenes) && ep.scenes.length >= 3, `episode ${ep.id}: need at least 3 scenes`),
-      ...fail(Array.isArray(ep.scenes) && ep.scenes.every((sc) => SCENE_KINDS.includes(sc.kind) && typeof sc.id === "string" && typeof sc.flavour === "string"), `episode ${ep.id}: every scene needs id, kind (story|combat), flavour`)
+      ...fail(Array.isArray(ep.scenes) && ep.scenes.every((sc) => SCENE_KINDS.includes(sc.kind) && typeof sc.id === "string" && typeof sc.flavour === "string"), `episode ${ep.id}: every scene needs id, kind (story|combat|dialogue), flavour`)
     );
     if (!Array.isArray(ep.scenes)) return;
     const seenScene = new Set();
     ep.scenes.forEach((sc, j) => {
       errs.push(...fail(!seenScene.has(sc.id), `episode ${ep.id}: duplicate scene id "${sc.id}"`));
       seenScene.add(sc.id);
-      if (sc.kind === "story") {
+      if (sc.kind === "story" || sc.kind === "dialogue") {
         const hasChoices = Array.isArray(sc.choices) && sc.choices.length >= 3;
         errs.push(...fail(hasChoices, `episode ${ep.id}: story scene ${sc.id} needs at least 3 choices`));
+        if (sc.kind === "dialogue") {
+          errs.push(...fail(typeof sc.npcId === "string" && sc.npcId, `episode ${ep.id}: dialogue scene ${sc.id} needs npcId`));
+          const kinds = new Set((sc.choices || []).map((c) => c.kind));
+          errs.push(...fail(kinds.has("peaceful"), `episode ${ep.id}: dialogue scene ${sc.id} needs at least one peaceful choice (talking must always be possible)`));
+        }
         if (hasChoices) {
           const seenChoice = new Set();
           sc.choices.forEach((c, k) => {
@@ -194,6 +209,12 @@ function validateEpisodes(data) {
             errs.push(...fail(Number.isFinite(c.difficulty), `episode ${ep.id}: scene ${sc.id} choice ${c.id} needs numeric difficulty`));
             errs.push(...fail(c.flag === undefined || typeof c.flag === "string", `episode ${ep.id}: scene ${sc.id} choice ${c.id} flag must be a string`));
             errs.push(...fail(c.grants === undefined || (c.grants && typeof c.grants.flag === "string" && typeof c.grants.label === "string"), `episode ${ep.id}: scene ${sc.id} choice ${c.id} grants needs {flag, label} strings`));
+            errs.push(...fail(c.kind === undefined || CHOICE_KINDS.includes(c.kind), `episode ${ep.id}: scene ${sc.id} choice ${c.id} kind must be peaceful|violent|neutral`));
+            if (sc.kind === "dialogue") {
+              errs.push(...fail(CHOICE_KINDS.includes(c.kind), `episode ${ep.id}: dialogue scene ${sc.id} choice ${c.id} needs kind peaceful|violent`));
+              errs.push(...fail(Number.isFinite(c.dispositionGood) && Number.isFinite(c.dispositionBad), `episode ${ep.id}: dialogue scene ${sc.id} choice ${c.id} needs dispositionGood/dispositionBad numbers`));
+              errs.push(...fail(typeof c.memoryGood === "string" && typeof c.memoryBad === "string", `episode ${ep.id}: dialogue scene ${sc.id} choice ${c.id} needs memoryGood/memoryBad strings`));
+            }
           });
         }
       } else {
@@ -230,6 +251,20 @@ function validateEpisodes(data) {
 
 function fail(cond, msg) {
   return cond ? [] : [msg];
+}
+
+function validateNpcs(data) {
+  if (!Array.isArray(data.npcs) || data.npcs.length === 0) return ["missing non-empty array 'npcs'"];
+  const errs = [];
+  const seen = new Set();
+  data.npcs.forEach((n, i) => {
+    errs.push(...fail(!seen.has(n.id), `duplicate npc id "${n.id}"`));
+    seen.add(n.id);
+    for (const k of ["id", "name", "role", "sprite", "personality", "goal", "greeting", "memoryGreeting"]) {
+      errs.push(...fail(typeof n[k] === "string" && n[k], `npc ${n.id || i}: missing ${k}`));
+    }
+  });
+  return errs;
 }
 
 function validateClasses(data) {
